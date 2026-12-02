@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="S3Viewer.Views.MultipartDialog"
+        Width="1000" Height="620" WindowStartupLocation="CenterOwner" Title="Incomplete multipart uploads">
+  <Window.Resources>
+    <ControlTheme x:Key="DataGridCellTextBlockTheme" TargetType="TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="TextAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </ControlTheme>
+  </Window.Resources>
+  <Grid Margin="24" RowDefinitions="Auto,52,*,52">
+    <TextBlock Text="Incomplete multipart uploads" Classes="h1" />
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
+      <Button Content="Refresh" Click="Refresh_Click" MinWidth="92" />
+      <Button Grid.Column="1" Content="Abort selected" Classes="danger" Click="Abort_Click" Margin="8,0,0,0" />
+      <TextBlock x:Name="StatusText" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+    </Grid>
+    <Border Grid.Row="2" Classes="card" ClipToBounds="True"><DataGrid x:Name="UploadsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" x:CompileBindings="False">
+      <DataGrid.Columns><DataGridTextColumn Header="Object key" Binding="{Binding Key}" Width="4*" /><DataGridTextColumn Header="Upload ID" Binding="{Binding UploadId}" Width="3*" /><DataGridTextColumn Header="Initiated" Binding="{Binding Initiated}" Width="2*" /><DataGridTextColumn Header="Storage class" Binding="{Binding StorageClass}" Width="*" /></DataGrid.Columns>
+    </DataGrid></Border>
+    <Button Grid.Row="3" Content="Close" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="92" Click="Close_Click" />
+  </Grid>
+</Window>

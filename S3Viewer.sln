@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.0.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "S3Viewer", "src\S3Viewer\S3Viewer.csproj", "{9B7FFCF8-ED9B-49E7-A970-458AF9D0E101}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "S3Viewer.Tests", "tests\S3Viewer.Tests\S3Viewer.Tests.csproj", "{9B7FFCF8-ED9B-49E7-A970-458AF9D0E102}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E102}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E102}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E102}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B7FFCF8-ED9B-49E7-A970-458AF9D0E102}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

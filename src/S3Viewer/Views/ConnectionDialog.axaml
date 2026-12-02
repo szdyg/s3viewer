@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="S3Viewer.Views.ConnectionDialog"
+        Width="740" Height="780" MinWidth="660" MinHeight="700"
+        WindowStartupLocation="CenterOwner" Title="Connection settings">
+  <Grid Margin="28" RowDefinitions="Auto,Auto,*,Auto,52">
+    <TextBlock Text="Connect S3 storage" Classes="h1" />
+    <TextBlock Grid.Row="1" Margin="0,6,0,20" Text="AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi, or another compatible endpoint." TextWrapping="Wrap" />
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Connection name" /><TextBox x:Name="NameText" Grid.Column="1" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Provider" /><ComboBox x:Name="ProviderCombo" Grid.Column="1" HorizontalAlignment="Stretch"><ComboBoxItem Content="Amazon S3" /><ComboBoxItem Content="Cloudflare R2" /><ComboBoxItem Content="MinIO" /><ComboBoxItem Content="Backblaze B2" /><ComboBoxItem Content="Wasabi" /><ComboBoxItem Content="S3 compatible" /></ComboBox></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Region" /><TextBox x:Name="RegionText" Grid.Column="1" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Custom endpoint" /><TextBox x:Name="EndpointText" Grid.Column="1" Watermark="https://s3.example.com (optional)" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Access Key ID" /><TextBox x:Name="AccessKeyText" Grid.Column="1" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Secret Access Key" /><TextBox x:Name="SecretKeyText" Grid.Column="1" PasswordChar="•" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Session token" /><TextBox x:Name="SessionTokenText" Grid.Column="1" PasswordChar="•" Watermark="Optional" /></Grid>
+        <Border Classes="card" Padding="16" Margin="0,4,0,0">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Connection options" Classes="h2" Margin="0,0,0,2" />
+            <Grid ColumnDefinitions="*,*">
+              <CheckBox x:Name="PathStyleCheck" Content="Use path-style addressing" />
+              <CheckBox x:Name="HttpCheck" Grid.Column="1" Content="Use HTTP instead of HTTPS" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*">
+              <CheckBox x:Name="DualStackCheck" Content="Use dual-stack endpoints" />
+              <CheckBox x:Name="AccelerationCheck" Grid.Column="1" Content="Use transfer acceleration" />
+            </Grid>
+            <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Signature version" /><ComboBox x:Name="SignatureCombo" Grid.Column="1" HorizontalAlignment="Stretch"><ComboBoxItem Content="4" /><ComboBoxItem Content="2" /></ComboBox></Grid>
+            <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="Maximum retries" /><NumericUpDown x:Name="RetriesNumber" Grid.Column="1" Minimum="0" Maximum="20" Increment="1" /></Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock Text="Secret keys are encrypted with Windows DPAPI for the current user. They are never included in exports or logs." Classes="meta" TextWrapping="Wrap" Margin="0,2,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+    <TextBlock x:Name="StatusText" Grid.Row="3" TextWrapping="Wrap" Margin="0,10,0,0" MinHeight="20" VerticalAlignment="Center" />
+    <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+      <Button x:Name="TestConnectionButton" Content="Test connection" Click="Test_Click" HorizontalAlignment="Left" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
+        <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" MinWidth="92" />
+        <Button x:Name="SaveButton" Content="Save connection" Classes="primary" Click="Save_Click" MinWidth="140" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

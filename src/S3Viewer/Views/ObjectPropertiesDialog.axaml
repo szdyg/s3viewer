@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:S3Viewer.ViewModels"
+        x:Class="S3Viewer.Views.ObjectPropertiesDialog"
+        x:DataType="vm:ObjectPropertiesViewModel"
+        Width="980" Height="740" MinWidth="820" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Title="Object properties">
+  <Window.Resources>
+    <ControlTheme x:Key="DataGridCellTextBlockTheme" TargetType="TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="TextAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </ControlTheme>
+  </Window.Resources>
+  <Grid Margin="24" RowDefinitions="Auto,Auto,*,52">
+    <TextBlock Text="Object properties" Classes="h1" />
+    <TextBlock Grid.Row="1" Text="{Binding Key}" Margin="0,5,0,16" Classes="meta" TextTrimming="CharacterEllipsis" />
+    <TabControl Grid.Row="2">
+      <TabItem Header="HTTP metadata">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,16,0,0" Spacing="12">
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Content-Type" /><TextBox Grid.Column="1" Text="{Binding ContentType}" /></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Storage class" /><ComboBox Grid.Column="1" SelectedItem="{Binding StorageClass}" HorizontalAlignment="Stretch"><ComboBoxItem Content="STANDARD" /><ComboBoxItem Content="REDUCED_REDUNDANCY" /><ComboBoxItem Content="STANDARD_IA" /><ComboBoxItem Content="ONEZONE_IA" /><ComboBoxItem Content="INTELLIGENT_TIERING" /><ComboBoxItem Content="GLACIER" /><ComboBoxItem Content="DEEP_ARCHIVE" /></ComboBox></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Cache-Control" /><TextBox Grid.Column="1" Text="{Binding CacheControl}" /></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Content-Disposition" /><TextBox Grid.Column="1" Text="{Binding ContentDisposition}" /></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Content-Encoding" /><TextBox Grid.Column="1" Text="{Binding ContentEncoding}" /></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Content-Language" /><TextBox Grid.Column="1" Text="{Binding ContentLanguage}" /></Grid>
+            <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Website redirect location" /><TextBox Grid.Column="1" Text="{Binding WebsiteRedirect}" /></Grid>
+            <Grid ColumnDefinitions="180,*"><TextBlock Classes="form-label" Text="Custom metadata" VerticalAlignment="Top" Margin="0,8,0,0" /><StackPanel Grid.Column="1" Spacing="6"><TextBlock Text="One key=value per line" Classes="meta" /><TextBox Text="{Binding MetadataText}" AcceptsReturn="True" Height="130" FontFamily="Consolas" ScrollViewer.VerticalScrollBarVisibility="Auto" /></StackPanel></Grid>
+            <Button Content="Save metadata" Classes="primary" Click="SaveMetadata_Click" HorizontalAlignment="Right" IsEnabled="{Binding !IsBusy}" MinWidth="140" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Tags">
+        <Grid RowDefinitions="Auto,*,52" Margin="0,16,0,0"><TextBlock Text="One key=value per line. Saving replaces the complete tag set." VerticalAlignment="Center" /><TextBox Grid.Row="1" Text="{Binding TagsText}" AcceptsReturn="True" FontFamily="Consolas" Margin="0,10,0,10" ScrollViewer.VerticalScrollBarVisibility="Auto" /><Button Grid.Row="2" Content="Save tags" Classes="primary" Click="SaveTags_Click" HorizontalAlignment="Right" MinWidth="120" VerticalAlignment="Center" /></Grid>
+      </TabItem>
+      <TabItem Header="ACL">
+        <Grid RowDefinitions="Auto,*,52" Margin="0,16,0,0"><TextBlock Text="AccessControlList and canned ACL fields use the AWS SDK request model." TextWrapping="Wrap" VerticalAlignment="Center" /><TextBox Grid.Row="1" Text="{Binding AclJson}" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas" TextWrapping="NoWrap" Margin="0,10,0,10" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" /><Button Grid.Row="2" Content="Save ACL" Classes="primary" Click="SaveAcl_Click" HorizontalAlignment="Right" MinWidth="120" VerticalAlignment="Center" /></Grid>
+      </TabItem>
+      <TabItem Header="Object Lock">
+        <StackPanel Margin="0,16,0,0" Spacing="12" MaxWidth="680" HorizontalAlignment="Left">
+          <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Retention mode" /><ComboBox Grid.Column="1" SelectedItem="{Binding RetentionMode}" HorizontalAlignment="Stretch"><ComboBoxItem Content="" /><ComboBoxItem Content="GOVERNANCE" /><ComboBoxItem Content="COMPLIANCE" /></ComboBox></Grid>
+          <Grid ColumnDefinitions="180,*" Height="36"><TextBlock Classes="form-label" Text="Retain until (UTC)" /><TextBox Grid.Column="1" Text="{Binding RetainUntil}" Watermark="2027-01-01T00:00:00Z" /></Grid>
+          <CheckBox IsChecked="{Binding LegalHold}" Content="Legal hold enabled" Margin="180,0,0,0" />
+          <TextBlock Text="Compliance retention cannot be shortened. Governance bypass requires explicit service permissions; this editor never enables it implicitly." Classes="meta" TextWrapping="Wrap" Margin="180,0,0,0" />
+          <Button Content="Save Object Lock settings" Classes="primary" Click="SaveLock_Click" HorizontalAlignment="Right" MinWidth="190" />
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Versions">
+        <Grid RowDefinitions="*,52" Margin="0,12,0,0">
+          <DataGrid ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" AutoGenerateColumns="False" IsReadOnly="True" x:CompileBindings="False">
+            <DataGrid.Columns><DataGridTextColumn Header="Version ID" Binding="{Binding VersionId}" Width="3*" /><DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="2*" /><DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="*" /><DataGridCheckBoxColumn Header="Delete marker" Binding="{Binding IsDeleteMarker}" Width="*" /></DataGrid.Columns>
+          </DataGrid>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center"><Button Content="Download version" Click="DownloadVersion_Click" /><Button Content="Restore as current" Classes="primary" Click="RestoreVersion_Click" /></StackPanel>
+        </Grid>
+      </TabItem>
+    </TabControl>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Status}" /><TextBlock Text="{Binding Error}" Foreground="{StaticResource BrushRed}" TextWrapping="Wrap" /></StackPanel><Button Grid.Column="1" Content="Close" Click="Close_Click" MinWidth="92" HorizontalAlignment="Right" /></Grid>
+  </Grid>
+</Window>

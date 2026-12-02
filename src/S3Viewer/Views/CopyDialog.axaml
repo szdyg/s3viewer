@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="S3Viewer.Views.CopyDialog"
+        Width="560" Height="350" WindowStartupLocation="CenterOwner" CanResize="False" Title="Copy objects">
+  <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,52">
+    <TextBlock x:Name="CaptionText" Classes="h2" Text="Copy or move objects" />
+    <Grid Grid.Row="1" ColumnDefinitions="150,*" Height="36" Margin="0,20,0,0"><TextBlock Classes="form-label" Text="Destination bucket" /><TextBox x:Name="BucketText" Grid.Column="1" /></Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="150,*" Height="36" Margin="0,12,0,0"><TextBlock Classes="form-label" Text="Destination prefix" /><TextBox x:Name="PrefixText" Grid.Column="1" Watermark="optional/path/" /></Grid>
+    <CheckBox x:Name="MoveCheck" Grid.Row="3" Content="Delete source objects after a successful copy" Margin="150,12,0,0" />
+    <TextBlock x:Name="ErrorText" Grid.Row="4" Foreground="{StaticResource BrushRed}" TextWrapping="Wrap" VerticalAlignment="Center" />
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
+      <Button Content="Cancel" Click="Cancel_Click" MinWidth="92" />
+      <Button x:Name="AcceptButton" Content="Copy" Classes="primary" Click="Ok_Click" MinWidth="100" />
+    </StackPanel>
+  </Grid>
+</Window>

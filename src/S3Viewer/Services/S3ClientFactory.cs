@@ -1,0 +1,39 @@
+using Amazon;
+using Amazon.Runtime;
+using Amazon.S3;
+using S3Viewer.Models;
+
+namespace S3Viewer.Services;
+
+public interface IS3ClientFactory
+{
+    IAmazonS3 Create(ConnectionProfile profile);
+}
+
+public sealed class S3ClientFactory : IS3ClientFactory
+{
+    public IAmazonS3 Create(ConnectionProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.AccessKeyId)) throw new ArgumentException("Access Key ID is required.", nameof(profile));
+        if (string.IsNullOrWhiteSpace(profile.SecretAccessKey)) throw new ArgumentException("Secret Access Key is required.", nameof(profile));
+        if (string.IsNullOrWhiteSpace(profile.Region)) throw new ArgumentException("Region is required.", nameof(profile));
+
+        AWSCredentials credentials = string.IsNullOrWhiteSpace(profile.SessionToken)
+            ? new BasicAWSCredentials(profile.AccessKeyId, profile.SecretAccessKey)
+            : new SessionAWSCredentials(profile.AccessKeyId, profile.SecretAccessKey, profile.SessionToken);
+
+        var config = new AmazonS3Config
+        {
+            RegionEndpoint = RegionEndpoint.GetBySystemName(profile.Region),
+            ForcePathStyle = profile.UsePathStyle,
+            UseHttp = profile.UseHttp,
+            UseDualstackEndpoint = profile.UseDualStack,
+            UseAccelerateEndpoint = profile.UseAcceleration,
+            MaxErrorRetry = profile.MaxRetries,
+            Timeout = TimeSpan.FromSeconds(100),
+            SignatureVersion = profile.SignatureVersion
+        };
+        if (profile.IsCustomEndpoint) config.ServiceURL = profile.Endpoint.Trim();
+        return new AmazonS3Client(credentials, config);
+    }
+}

@@ -1,0 +1,155 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Amazon.S3;
+using Amazon.S3.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
+using S3Viewer.Models;
+using S3Viewer.Services;
+
+namespace S3Viewer.ViewModels;
+
+public sealed partial class ObjectPropertiesViewModel : ObservableObject
+{
+    private readonly S3Service _service;
+    private readonly string _bucket;
+    private ObjectMetadataModel? _metadata;
+
+    public string Key { get; }
+    public ObservableCollection<ObjectItem> Versions { get; } = [];
+
+    [ObservableProperty] private string _contentType = "";
+    [ObservableProperty] private string _cacheControl = "";
+    [ObservableProperty] private string _contentDisposition = "";
+    [ObservableProperty] private string _contentEncoding = "";
+    [ObservableProperty] private string _contentLanguage = "";
+    [ObservableProperty] private string _websiteRedirect = "";
+    [ObservableProperty] private string _storageClass = "";
+    [ObservableProperty] private string _metadataText = "";
+    [ObservableProperty] private string _tagsText = "";
+    [ObservableProperty] private string _aclJson = "{}";
+    [ObservableProperty] private string _retentionMode = "";
+    [ObservableProperty] private string _retainUntil = "";
+    [ObservableProperty] private bool _legalHold;
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private string _error = "";
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private ObjectItem? _selectedVersion;
+
+    public ObjectPropertiesViewModel(S3Service service, string bucket, string key)
+    {
+        _service = service;
+        _bucket = bucket;
+        Key = key;
+    }
+
+    public async Task LoadAsync()
+    {
+        await RunAsync(async () =>
+        {
+            _metadata = await _service.GetObjectMetadataAsync(_bucket, Key);
+            ContentType = _metadata.ContentType;
+            CacheControl = _metadata.CacheControl;
+            ContentDisposition = _metadata.ContentDisposition;
+            ContentEncoding = _metadata.ContentEncoding;
+            ContentLanguage = _metadata.ContentLanguage;
+            WebsiteRedirect = _metadata.WebsiteRedirectLocation;
+            StorageClass = _metadata.StorageClass;
+            MetadataText = string.Join(Environment.NewLine, _metadata.Metadata.Select(pair => $"{pair.Key}={pair.Value}"));
+            var tags = await _service.GetObjectTagsAsync(_bucket, Key);
+            TagsText = string.Join(Environment.NewLine, tags.Select(tag => $"{tag.Key}={tag.Value}"));
+            AclJson = await _service.GetObjectAclJsonAsync(_bucket, Key);
+            try
+            {
+                var retention = await _service.GetRetentionAsync(_bucket, Key);
+                RetentionMode = retention?.Mode?.Value ?? "";
+                RetainUntil = retention is null ? "" : retention.RetainUntilDate.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+            }
+            catch (Amazon.S3.AmazonS3Exception) { }
+            try { LegalHold = (await _service.GetLegalHoldAsync(_bucket, Key))?.Status == ObjectLockLegalHoldStatus.On; }
+            catch (Amazon.S3.AmazonS3Exception) { }
+            Versions.Clear();
+            foreach (var version in await _service.ListVersionsAsync(_bucket, Key)) Versions.Add(version);
+            Status = "Object settings loaded.";
+        });
+    }
+
+    public async Task SaveMetadataAsync()
+    {
+        if (_metadata is null) return;
+        await RunAsync(async () =>
+        {
+            var updated = _metadata with
+            {
+                ContentType = ContentType,
+                CacheControl = CacheControl,
+                ContentDisposition = ContentDisposition,
+                ContentEncoding = ContentEncoding,
+                ContentLanguage = ContentLanguage,
+                WebsiteRedirectLocation = WebsiteRedirect,
+                Metadata = ParsePairs(MetadataText)
+            };
+            await _service.UpdateObjectMetadataAsync(_bucket, Key, updated, _metadata.ETag, StorageClass);
+            Status = "Metadata saved with ETag concurrency checking.";
+        });
+    }
+
+    public async Task SaveTagsAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var tags = ParsePairs(TagsText).Select(pair => new Tag { Key = pair.Key, Value = pair.Value }).ToList();
+            await _service.PutObjectTagsAsync(_bucket, Key, tags);
+            Status = "Object tags saved.";
+        });
+    }
+
+    public async Task SaveAclAsync() => await RunAsync(async () =>
+    {
+        await _service.PutObjectAclJsonAsync(_bucket, Key, AclJson);
+        Status = "Object ACL saved.";
+    });
+
+    public async Task SaveLockAsync() => await RunAsync(async () =>
+    {
+        if (!string.IsNullOrWhiteSpace(RetentionMode))
+        {
+            if (!DateTimeOffset.TryParse(RetainUntil, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until))
+                throw new ArgumentException("Retain-until must be a valid UTC date and time.");
+            await _service.PutRetentionAsync(_bucket, Key, new ObjectLockRetention
+            {
+                Mode = new ObjectLockRetentionMode(RetentionMode),
+                RetainUntilDate = until.UtcDateTime
+            }, false);
+        }
+        await _service.PutLegalHoldAsync(_bucket, Key, LegalHold);
+        Status = "Object Lock settings saved.";
+    });
+
+    public async Task RestoreVersionAsync(ObjectItem version) => await RunAsync(async () =>
+    {
+        await _service.RestoreVersionAsync(_bucket, Key, version.VersionId);
+        Status = $"Restored version {version.VersionId} as the current version.";
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        Error = "";
+        try { await action(); }
+        catch (Exception error) { Error = S3Error.Describe(error); Status = "The object operation failed."; }
+        finally { IsBusy = false; }
+    }
+
+    private static Dictionary<string, string> ParsePairs(string text)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var separator = raw.IndexOf('=');
+            if (separator <= 0) throw new ArgumentException($"Expected key=value, got '{raw}'.");
+            result[raw[..separator].Trim()] = raw[(separator + 1)..].Trim();
+        }
+        return result;
+    }
+}
