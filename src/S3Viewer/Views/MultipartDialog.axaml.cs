@@ -27,7 +27,9 @@ public sealed partial class MultipartDialog : Window
         {
             _items.Clear();
             foreach (var item in await _service.ListMultipartUploadsAsync(_bucket)) _items.Add(item);
-            this.FindControl<TextBlock>("StatusText")!.Text = $"{_items.Count} incomplete upload(s).";
+            this.FindControl<TextBlock>("StatusText")!.Text = _items.Count == 1
+                ? Localization.Get("Dialog.IncompleteUploadOne")
+                : Localization.Format("Dialog.IncompleteUploadMany", _items.Count);
         }
         catch (Exception error) { this.FindControl<TextBlock>("StatusText")!.Text = S3Error.Describe(error); }
     }
@@ -38,7 +40,10 @@ public sealed partial class MultipartDialog : Window
     {
         var selected = this.FindControl<DataGrid>("UploadsGrid")!.SelectedItems.Cast<MultipartUploadItem>().ToList();
         if (selected.Count == 0) return;
-        if (!await new MessageDialog("Abort multipart uploads", $"Abort {selected.Count} upload(s)? Uploaded parts will be discarded.", true, "Abort").ShowDialog<bool>(this)) return;
+        var message = selected.Count == 1
+            ? Localization.Get("Dialog.AbortUploadOne")
+            : Localization.Format("Dialog.AbortUploadMany", selected.Count);
+        if (!await new MessageDialog(Localization.Get("Dialog.AbortMultipartTitle"), message, true, Localization.Get("Dialog.Abort")).ShowDialog<bool>(this)) return;
         try
         {
             foreach (var item in selected) await _service.AbortMultipartUploadAsync(_bucket, item.Key, item.UploadId);

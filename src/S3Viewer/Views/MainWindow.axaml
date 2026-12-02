@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:S3Viewer.ViewModels"
         xmlns:models="clr-namespace:S3Viewer.Models"
+        xmlns:services="clr-namespace:S3Viewer.Services"
         x:Class="S3Viewer.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="S3 Viewer" Width="1440" Height="900" MinWidth="1080" MinHeight="700"
@@ -21,29 +22,32 @@
           <TextBlock VerticalAlignment="Center" FontSize="23" FontWeight="Bold"><Run Text="S3" Foreground="{StaticResource BrushBlack}" /><Run Text="Viewer" Foreground="{StaticResource BrushLightText}" /></TextBlock>
         </StackPanel>
         <Grid Grid.Column="1" Width="360" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0">
-          <TextBox x:Name="GlobalFilterBox" Classes="search" Text="{Binding GlobalFilter}" Watermark="Filter current view…" />
+          <TextBox x:Name="GlobalFilterBox" Classes="search" Text="{Binding GlobalFilter}" Watermark="{DynamicResource Main.FilterCurrentView}" />
           <Path Classes="icon" Data="{StaticResource IconSearch}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" />
         </Grid>
-        <Grid Grid.Column="2" ColumnDefinitions="Auto,14,Auto" VerticalAlignment="Center">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <ComboBox x:Name="LanguageSelector" Width="130" ToolTip.Tip="{DynamicResource Language.Label}" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=OneWay}" IsEnabled="{Binding IsLanguageReady}" SelectionChanged="Language_Changed">
+            <ComboBox.ItemTemplate><DataTemplate DataType="services:LanguageOption"><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
           <TextBlock Text="{Binding ProviderLabel}" VerticalAlignment="Center" />
-          <Border Grid.Column="2" Width="34" Height="34" CornerRadius="17" Background="{StaticResource BrushBlue}">
+          <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource BrushBlue}">
             <TextBlock Text="S3" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
           </Border>
-        </Grid>
+        </StackPanel>
       </Grid>
     </Border>
 
     <Grid Grid.Row="1" ColumnDefinitions="300,*">
       <Border BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,1,0">
         <Grid Margin="16" RowDefinitions="Auto,76,Auto,*,Auto">
-          <TextBlock Text="SERVERS" Classes="section" Margin="8,4,8,10" />
+          <TextBlock Text="{DynamicResource Main.Servers}" Classes="section" Margin="8,4,8,10" />
           <Border Grid.Row="1" Classes="card" Padding="12">
             <Grid ColumnDefinitions="*,40" VerticalAlignment="Center">
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding SelectedProfile.Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding SelectedProfile.Provider}" Classes="meta" Margin="0,3,0,0" />
               </StackPanel>
-              <Button Grid.Column="1" Classes="ghost icon" HorizontalAlignment="Right" ToolTip.Tip="Edit connection" Click="EditConnection_Click">
+              <Button Grid.Column="1" Classes="ghost icon" HorizontalAlignment="Right" ToolTip.Tip="{DynamicResource Main.EditConnection}" Click="EditConnection_Click">
                 <Path Classes="icon" Data="{StaticResource IconSettings}" />
               </Button>
             </Grid>
@@ -59,16 +63,16 @@
             </ListBox.ItemTemplate>
           </ListBox>
           <StackPanel Grid.Row="3" Spacing="4">
-            <Button Classes="sidebar" Click="AddConnection_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="Add connection" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="sidebar" Click="Connect_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconRefresh}" /><TextBlock Text="Connect selected" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="sidebar" Click="DeleteConnection_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconTrash}" /><TextBlock Text="Remove connection" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="AddConnection_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="{DynamicResource Main.AddConnection}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="Connect_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconRefresh}" /><TextBlock Text="{DynamicResource Main.ConnectSelected}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="DeleteConnection_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconTrash}" /><TextBlock Text="{DynamicResource Main.RemoveConnection}" VerticalAlignment="Center" /></StackPanel></Button>
             <Separator Margin="0,10" />
-            <Button Classes="sidebar" Click="ShowBuckets_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconHome}" /><TextBlock Text="Buckets" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="sidebar" Click="Multipart_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconUpload}" /><TextBlock Text="Multipart uploads" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="sidebar" Click="Sync_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconRefresh}" /><TextBlock Text="Folder sync" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="ShowBuckets_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconHome}" /><TextBlock Text="{DynamicResource Main.Buckets}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="Multipart_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconUpload}" /><TextBlock Text="{DynamicResource Main.MultipartUploads}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="sidebar" Click="Sync_Click"><StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="icon" Data="{StaticResource IconRefresh}" /><TextBlock Text="{DynamicResource Main.FolderSync}" VerticalAlignment="Center" /></StackPanel></Button>
           </StackPanel>
           <Border Grid.Row="4" Classes="card" Padding="14" VerticalAlignment="Bottom">
-            <StackPanel Spacing="5"><TextBlock Text="S3-compatible storage" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" /><TextBlock Text="AWS, R2, MinIO, B2, Wasabi, and custom endpoints" Classes="meta" TextWrapping="Wrap" /></StackPanel>
+            <StackPanel Spacing="5"><TextBlock Text="{DynamicResource Main.CompatibleStorage}" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" /><TextBlock Text="{DynamicResource Main.CompatibleProviders}" Classes="meta" TextWrapping="Wrap" /></StackPanel>
           </Border>
         </Grid>
       </Border>
@@ -76,15 +80,15 @@
       <Grid Grid.Column="1" Margin="32,24,32,16" RowDefinitions="56,Auto,Auto,*,44,Auto">
         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <Button Classes="ghost icon" Click="ShowBuckets_Click" IsVisible="{Binding CanGoBack}" ToolTip.Tip="All buckets"><Path Classes="icon" Data="{StaticResource IconHome}" /></Button>
+            <Button Classes="ghost icon" Click="ShowBuckets_Click" IsVisible="{Binding CanGoBack}" ToolTip.Tip="{DynamicResource Main.AllBuckets}"><Path Classes="icon" Data="{StaticResource IconHome}" /></Button>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding PageTitle}" Classes="h1" />
               <TextBlock Text="{Binding LocationText}" Classes="meta" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="620" />
             </StackPanel>
           </StackPanel>
           <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Button Content="Folder sync" Click="Sync_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,0" />
-            <Button Content="Bucket configuration" Click="BucketConfiguration_Click" IsVisible="{Binding !IsBucketView}" />
+            <Button Content="{DynamicResource Main.FolderSync}" Click="Sync_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,0" />
+            <Button Content="{DynamicResource Main.BucketConfiguration}" Click="BucketConfiguration_Click" IsVisible="{Binding !IsBucketView}" />
           </WrapPanel>
         </Grid>
 
@@ -92,24 +96,24 @@
 
         <Grid Grid.Row="2" Margin="0,0,0,6" RowDefinitions="36,Auto">
           <Grid Width="360" Height="36" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsBucketView}">
-            <TextBox x:Name="BucketFilterBox" Classes="search" Text="{Binding BucketFilter}" Watermark="Filter buckets…" />
+            <TextBox x:Name="BucketFilterBox" Classes="search" Text="{Binding BucketFilter}" Watermark="{DynamicResource Main.FilterBuckets}" />
             <Path Classes="icon" Data="{StaticResource IconSearch}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" />
           </Grid>
           <Grid Width="360" Height="36" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding !IsBucketView}">
-            <TextBox x:Name="ObjectFilterBox" Classes="search" Text="{Binding ObjectFilter}" Watermark="Filter this page…" />
+            <TextBox x:Name="ObjectFilterBox" Classes="search" Text="{Binding ObjectFilter}" Watermark="{DynamicResource Main.FilterPage}" />
             <Path Classes="icon" Data="{StaticResource IconSearch}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" />
           </Grid>
           <WrapPanel x:Name="ToolbarActions" Grid.Row="1" HorizontalAlignment="Left" Margin="0,8,-8,0">
-            <Button x:Name="RefreshButton" Classes="icon" ToolTip.Tip="Refresh" Click="Refresh_Click" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconRefresh}" /></Button>
-            <Button x:Name="CreateBucketButton" Classes="primary" Click="CreateBucket_Click" IsVisible="{Binding IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="Create bucket" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button x:Name="RefreshButton" Classes="icon" ToolTip.Tip="{DynamicResource Main.Refresh}" Click="Refresh_Click" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconRefresh}" /></Button>
+            <Button x:Name="CreateBucketButton" Classes="primary" Click="CreateBucket_Click" IsVisible="{Binding IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="{DynamicResource Main.CreateBucket}" VerticalAlignment="Center" /></StackPanel></Button>
             <Button x:Name="DeleteBucketButton" Classes="danger icon" Click="DeleteBucket_Click" IsVisible="{Binding IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconTrash}" /></Button>
-            <Button Click="NewFolder_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="New folder" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="primary" Click="UploadFiles_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="Upload" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button Classes="icon" ToolTip.Tip="Upload folder" Click="UploadFolder_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconFolder}" /></Button>
-            <Button Classes="icon" ToolTip.Tip="Download" Click="Download_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconDownload}" /></Button>
-            <Button Classes="danger icon" ToolTip.Tip="Delete selected" Click="DeleteObjects_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconTrash}" /></Button>
-            <Button Classes="icon" ToolTip.Tip="More object actions" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconMore}" /><Button.Flyout><MenuFlyout>
-              <MenuItem Header="Properties" Click="Properties_Click" /><MenuItem Header="Rename" Click="Rename_Click" /><MenuItem Header="Copy or move to…" Click="CopyMove_Click" /><MenuItem Header="Copy or move entire prefix…" Click="CopyPrefix_Click" /><MenuItem Header="Generate presigned URL" Click="Presign_Click" /><MenuItem Header="Open in default application" Click="OpenFile_Click" /><MenuItem Header="Restore from archive" Click="Restore_Click" /><MenuItem Header="Download entire prefix" Click="DownloadPrefix_Click" /><MenuItem Header="Export object list as CSV" Click="ExportCsv_Click" />
+            <Button Click="NewFolder_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="{DynamicResource Main.NewFolder}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="primary" Click="UploadFiles_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="{DynamicResource Main.Upload}" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Classes="icon" ToolTip.Tip="{DynamicResource Main.UploadFolder}" Click="UploadFolder_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconFolder}" /></Button>
+            <Button Classes="icon" ToolTip.Tip="{DynamicResource Main.Download}" Click="Download_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconDownload}" /></Button>
+            <Button Classes="danger icon" ToolTip.Tip="{DynamicResource Main.DeleteSelected}" Click="DeleteObjects_Click" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconTrash}" /></Button>
+            <Button Classes="icon" ToolTip.Tip="{DynamicResource Main.MoreObjectActions}" IsVisible="{Binding !IsBucketView}" Margin="0,0,8,8"><Path Classes="icon" Data="{StaticResource IconMore}" /><Button.Flyout><MenuFlyout>
+              <MenuItem Header="{DynamicResource Main.Properties}" Click="Properties_Click" /><MenuItem Header="{DynamicResource Main.Rename}" Click="Rename_Click" /><MenuItem Header="{DynamicResource Main.CopyMove}" Click="CopyMove_Click" /><MenuItem Header="{DynamicResource Main.CopyMovePrefix}" Click="CopyPrefix_Click" /><MenuItem Header="{DynamicResource Main.GeneratePresignedUrl}" Click="Presign_Click" /><MenuItem Header="{DynamicResource Main.OpenDefault}" Click="OpenFile_Click" /><MenuItem Header="{DynamicResource Main.RestoreArchive}" Click="Restore_Click" /><MenuItem Header="{DynamicResource Main.DownloadPrefix}" Click="DownloadPrefix_Click" /><MenuItem Header="{DynamicResource Main.ExportCsv}" Click="ExportCsv_Click" />
             </MenuFlyout></Button.Flyout></Button>
           </WrapPanel>
         </Grid>
@@ -117,21 +121,21 @@
         <Border Grid.Row="3" Classes="card" ClipToBounds="True">
           <Panel>
             <DataGrid x:Name="BucketsGrid" ItemsSource="{Binding Buckets}" SelectedItem="{Binding SelectedBucket}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" DoubleTapped="Bucket_DoubleTapped" x:CompileBindings="False">
-              <DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="4*" /><DataGridTextColumn Header="Created" Binding="{Binding CreatedText}" Width="2*" /></DataGrid.Columns>
+              <DataGrid.Columns><DataGridTextColumn Header="{DynamicResource Main.Name}" Binding="{Binding Name}" Width="4*" /><DataGridTextColumn Header="{DynamicResource Main.Created}" Binding="{Binding CreatedText}" Width="2*" /></DataGrid.Columns>
             </DataGrid>
             <DataGrid x:Name="ObjectsGrid" ItemsSource="{Binding Objects}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Objects_SelectionChanged" DoubleTapped="Object_DoubleTapped" IsVisible="{Binding !IsBucketView}" DragDrop.AllowDrop="True" DragDrop.DragOver="Objects_DragOver" DragDrop.Drop="Objects_Drop" x:CompileBindings="False">
-              <DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="4*" /><DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="*" /><DataGridTextColumn Header="Last modified" Binding="{Binding ModifiedText}" Width="2*" /><DataGridTextColumn Header="Storage class" Binding="{Binding StorageClass}" Width="*" /><DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="*" /></DataGrid.Columns>
+              <DataGrid.Columns><DataGridTextColumn Header="{DynamicResource Main.Name}" Binding="{Binding DisplayName}" Width="4*" /><DataGridTextColumn Header="{DynamicResource Main.Size}" Binding="{Binding SizeText}" Width="*" /><DataGridTextColumn Header="{DynamicResource Main.LastModified}" Binding="{Binding ModifiedText}" Width="2*" /><DataGridTextColumn Header="{DynamicResource Main.StorageClass}" Binding="{Binding StorageClass}" Width="*" /><DataGridTextColumn Header="{DynamicResource Main.Kind}" Binding="{Binding Kind}" Width="*" /></DataGrid.Columns>
             </DataGrid>
           </Panel>
         </Border>
 
         <Grid Grid.Row="4" ColumnDefinitions="*,Auto" VerticalAlignment="Center" IsVisible="{Binding !IsBucketView}">
           <TextBlock Text="{Binding ResultSummary}" VerticalAlignment="Center" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><Button Content="Previous" Click="PreviousPage_Click" IsEnabled="{Binding CanGoPreviousPage}" /><Button Content="Next" Click="NextPage_Click" IsEnabled="{Binding HasNextPage}" /></StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><Button Content="{DynamicResource Main.Previous}" Click="PreviousPage_Click" IsEnabled="{Binding CanGoPreviousPage}" /><Button Content="{DynamicResource Main.Next}" Click="NextPage_Click" IsEnabled="{Binding HasNextPage}" /></StackPanel>
         </Grid>
 
-        <Expander Grid.Row="5" Header="Transfers" Margin="0,4,0,0" IsExpanded="False">
-          <Border Classes="card" Padding="10" MaxHeight="210"><ScrollViewer><ItemsControl ItemsSource="{Binding Transfers}"><ItemsControl.ItemTemplate><DataTemplate DataType="models:TransferItem"><Grid ColumnDefinitions="2*,4*,100,80" Margin="6" ColumnSpacing="12" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Text="{Binding Direction}" Classes="meta" /></StackPanel><StackPanel Grid.Column="1" VerticalAlignment="Center"><ProgressBar Value="{Binding Progress}" Maximum="100" /><TextBlock Text="{Binding Detail}" Classes="meta" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" /></StackPanel><TextBlock Grid.Column="2" Text="{Binding Status}" VerticalAlignment="Center" /><Button Grid.Column="3" Content="Cancel" Classes="ghost" Tag="{Binding}" Click="CancelTransfer_Click" IsVisible="{Binding !IsCompleted}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></Border>
+        <Expander Grid.Row="5" Header="{DynamicResource Main.Transfers}" Margin="0,4,0,0" IsExpanded="False">
+          <Border Classes="card" Padding="10" MaxHeight="210"><ScrollViewer><ItemsControl ItemsSource="{Binding Transfers}"><ItemsControl.ItemTemplate><DataTemplate DataType="models:TransferItem"><Grid ColumnDefinitions="2*,4*,100,80" Margin="6" ColumnSpacing="12" VerticalAlignment="Center"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Text="{Binding Direction}" Classes="meta" /></StackPanel><StackPanel Grid.Column="1" VerticalAlignment="Center"><ProgressBar Value="{Binding Progress}" Maximum="100" /><TextBlock Text="{Binding Detail}" Classes="meta" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" /></StackPanel><TextBlock Grid.Column="2" Text="{Binding Status}" VerticalAlignment="Center" /><Button Grid.Column="3" Content="{DynamicResource Common.Cancel}" Classes="ghost" Tag="{Binding}" Click="CancelTransfer_Click" IsVisible="{Binding !IsCompleted}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></Border>
         </Expander>
       </Grid>
     </Grid>
@@ -139,7 +143,7 @@
     <Border Grid.Row="2" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0" Background="#FAFAFA">
       <Grid Margin="16,0" ColumnDefinitions="*,180,240" ColumnSpacing="20" VerticalAlignment="Center">
         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        <TextBlock Grid.Column="1" Text="{Binding SelectedCount, StringFormat='{}Selected: {0}'}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+        <TextBlock Grid.Column="1" Text="{Binding SelectedCountText}" VerticalAlignment="Center" HorizontalAlignment="Left" />
         <TextBlock Grid.Column="2" Text="{Binding ResultSummary}" VerticalAlignment="Center" HorizontalAlignment="Right" />
       </Grid>
     </Border>

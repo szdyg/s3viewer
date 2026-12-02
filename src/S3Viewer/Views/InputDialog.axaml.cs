@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using S3Viewer.Services;
 
 namespace S3Viewer.Views;
 
@@ -11,13 +12,13 @@ public sealed partial class InputDialog : Window
 
     public InputDialog() => AvaloniaXamlLoader.Load(this);
 
-    public InputDialog(string title, string label, string value = "", string acceptText = "OK") : this()
+    public InputDialog(string title, string label, string value = "", string? acceptText = null) : this()
     {
         Title = title;
         this.FindControl<TextBlock>("CaptionText")!.Text = title;
         this.FindControl<TextBlock>("LabelText")!.Text = label;
         this.FindControl<TextBox>("InputText")!.Text = value;
-        this.FindControl<Button>("OkButton")!.Content = acceptText;
+        this.FindControl<Button>("OkButton")!.Content = acceptText ?? Localization.Get("Dialog.OK");
     }
 
     private void Ok_Click(object? sender, RoutedEventArgs e)
@@ -25,7 +26,7 @@ public sealed partial class InputDialog : Window
         Value = this.FindControl<TextBox>("InputText")!.Text?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(Value))
         {
-            this.FindControl<TextBlock>("ErrorText")!.Text = "A value is required.";
+            this.FindControl<TextBlock>("ErrorText")!.Text = Localization.Get("Dialog.ValueRequired");
             return;
         }
         Accepted = true;

@@ -9,10 +9,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ProfileStore _profileStore;
     private readonly IS3ClientFactory _clientFactory;
+    private readonly AppSettingsStore _settingsStore;
     private readonly List<BucketItem> _allBuckets = [];
     private readonly List<ObjectItem> _allObjects = [];
     private readonly List<string> _pageTokens = [];
     private S3Service? _service;
+    private bool _languageReady;
 
     public ObservableCollection<ConnectionProfile> Profiles { get; } = [];
     public ObservableCollection<BucketItem> Buckets { get; } = [];
@@ -23,22 +25,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private ConnectionProfile? _selectedProfile;
     [ObservableProperty] private BucketItem? _selectedBucket;
     [ObservableProperty] private string _currentPrefix = "";
-    [ObservableProperty] private string _pageTitle = "Buckets";
-    [ObservableProperty] private string _status = "Add a connection to get started.";
+    [ObservableProperty] private string _pageTitle = Localization.Get("Main.Buckets");
+    [ObservableProperty] private string _status = Localization.Get("Status.AddConnection");
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isBucketView = true;
     [ObservableProperty] private bool _hasNextPage;
     [ObservableProperty] private string _bucketFilter = "";
     [ObservableProperty] private string _objectFilter = "";
-    [ObservableProperty] private string _providerLabel = "No connection";
+    [ObservableProperty] private string _providerLabel = Localization.Get("Status.NoConnection");
     [ObservableProperty] private int _selectedCount;
 
-    public S3Service Service => _service ?? throw new InvalidOperationException("Connect to an S3 account first.");
+    public IReadOnlyList<LanguageOption> Languages => Localization.Languages;
+    public LanguageOption SelectedLanguage { get; private set; } =
+        Localization.Languages.First(language => language.Code == Localization.CurrentLanguage);
+    public bool IsLanguageReady => _languageReady;
+    public S3Service Service => _service ?? throw new InvalidOperationException(Localization.Get("Status.ConnectFirst"));
     public bool CanGoBack => !IsBucketView;
     public bool CanGoUp => !IsBucketView && CurrentPrefix.Length > 0;
     public bool CanGoPreviousPage => _pageTokens.Count > 1;
-    public string LocationText => IsBucketView ? "All buckets" : $"{SelectedBucket?.Name}/{CurrentPrefix}";
+    public string LocationText => IsBucketView ? Localization.Get("Main.AllBuckets") : $"{SelectedBucket?.Name}/{CurrentPrefix}";
     public string GlobalFilter
     {
         get => IsBucketView ? BucketFilter : ObjectFilter;
@@ -50,17 +56,54 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
     public string ResultSummary => IsBucketView
-        ? $"Showing {Buckets.Count} of {_allBuckets.Count} buckets"
-        : $"Showing {Objects.Count} of {_allObjects.Count} objects on this page";
+        ? Localization.Format("Status.BucketsSummary", Buckets.Count, _allBuckets.Count)
+        : Localization.Format("Status.ObjectsSummary", Objects.Count, _allObjects.Count);
+    public string SelectedCountText => Localization.Format("Main.SelectedCountFormat", SelectedCount);
 
-    public MainViewModel(ProfileStore profileStore, IS3ClientFactory clientFactory)
+    public MainViewModel(ProfileStore profileStore, IS3ClientFactory clientFactory, AppSettingsStore? settingsStore = null)
     {
         _profileStore = profileStore;
         _clientFactory = clientFactory;
+        _settingsStore = settingsStore ?? new AppSettingsStore();
+    }
+
+    public async Task ChangeLanguageAsync(LanguageOption? language)
+    {
+        if (language is null || language.Code == SelectedLanguage.Code) return;
+        SelectedLanguage = language;
+        OnPropertyChanged(nameof(SelectedLanguage));
+        Localization.SetLanguage(language.Code);
+        RefreshLocalizedText();
+        if (!_languageReady) return;
+        try
+        {
+            await _settingsStore.SaveAsync(new AppSettings(language.Code));
+        }
+        catch
+        {
+            Status = Localization.Get("Status.LanguageSaveFailed");
+        }
     }
 
     public async Task InitializeAsync()
     {
+        try
+        {
+            var settings = await _settingsStore.LoadAsync();
+            ApplyLanguage(settings.Language);
+        }
+        catch (Exception error)
+        {
+            ApplyLanguage(Localization.English);
+            Error = S3Error.Describe(error);
+            Status = Localization.Get("Status.SettingsLoadFailed");
+        }
+        finally
+        {
+            _languageReady = true;
+            OnPropertyChanged(nameof(IsLanguageReady));
+        }
+
         try
         {
             var profiles = await _profileStore.LoadAsync();
@@ -75,7 +118,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception error)
         {
             Error = S3Error.Describe(error);
-            Status = "Connections could not be loaded.";
+            Status = Localization.Get("Status.ConnectionsLoadFailed");
         }
     }
 
@@ -93,7 +136,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         await _profileStore.SaveAsync(Profiles);
         SelectedProfile = profile;
-        Status = $"Saved connection '{profile.Name}'.";
+        Status = Localization.Format("Status.SavedConnection", profile.Name);
     }
 
     public async Task DeleteProfileAsync(ConnectionProfile profile)
@@ -107,7 +150,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SelectedProfile = null;
             ResetBrowser();
         }
-        Status = $"Removed connection '{profile.Name}'.";
+        Status = Localization.Format("Status.RemovedConnection", profile.Name);
     }
 
     public async Task ConnectAsync()
@@ -119,7 +162,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _service = new S3Service(SelectedProfile, _clientFactory);
             ProviderLabel = $"{SelectedProfile.Provider} · {SelectedProfile.Region}";
             await RefreshBucketsCoreAsync();
-            Status = $"Connected to {SelectedProfile.Name}.";
+            Status = Localization.Format("Status.Connected", SelectedProfile.Name);
         });
     }
 
@@ -132,7 +175,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             await Service.CreateBucketAsync(name, SelectedProfile!.Region, SelectedProfile.IsCustomEndpoint);
             await RefreshBucketsCoreAsync();
             SelectedBucket = Buckets.FirstOrDefault(bucket => bucket.Name == name);
-            Status = $"Created bucket '{name}'.";
+            Status = Localization.Format("Status.CreatedBucket", name);
         });
     }
 
@@ -142,7 +185,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             await Service.DeleteBucketAsync(bucket.Name);
             await RefreshBucketsCoreAsync();
-            Status = $"Deleted bucket '{bucket.Name}'.";
+            Status = Localization.Format("Status.DeletedBucket", bucket.Name);
         });
     }
 
@@ -161,7 +204,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public async Task ShowBucketsAsync()
     {
         IsBucketView = true;
-        PageTitle = "Buckets";
+        PageTitle = Localization.Get("Main.Buckets");
         CurrentPrefix = "";
         SelectedObjects.Clear();
         SelectedCount = 0;
@@ -205,7 +248,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _pageTokens.Clear();
             _pageTokens.Add("");
             FilterObjects();
-            Status = $"Loaded {_allObjects.Count} objects from '{SelectedBucket.Name}'.";
+            Status = Localization.Format("Status.LoadedObjects", _allObjects.Count, SelectedBucket.Name);
         });
     }
 
@@ -252,27 +295,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             await Service.CreateFolderAsync(SelectedBucket!.Name, CurrentPrefix, name);
             await RefreshObjectsCoreAsync();
-            Status = $"Created folder '{name}'.";
+            Status = Localization.Format("Status.CreatedFolder", name);
         });
     }
 
     public void UploadFiles(IReadOnlyList<string> paths) => StartTransfer(
-        $"Upload {paths.Count} file{(paths.Count == 1 ? "" : "s")}", "Upload",
+        Localization.Format("Transfer.UploadFiles", paths.Count), Localization.Get("Transfer.Upload"),
         (progress, ct) => Service.UploadFilesAsync(paths, SelectedBucket!.Name, CurrentPrefix, progress, ct));
 
     public void UploadFolder(string path) => StartTransfer(
-        $"Upload {Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar))}", "Upload",
+        Localization.Format("Transfer.UploadFolder", Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar))),
+        Localization.Get("Transfer.Upload"),
         (progress, ct) => Service.UploadDirectoryAsync(path, SelectedBucket!.Name, CurrentPrefix, progress, ct));
 
     public void DownloadSelection(string destination)
     {
         var keys = SelectedObjects.Select(item => item.Key).ToList();
-        StartTransfer($"Download {keys.Count} item{(keys.Count == 1 ? "" : "s")}", "Download",
+        StartTransfer(Localization.Format("Transfer.DownloadItems", keys.Count), Localization.Get("Transfer.Download"),
             (progress, ct) => Service.DownloadObjectsAsync(SelectedBucket!.Name, keys, destination, progress, ct));
     }
 
     public void DownloadBucket(string destination) => StartTransfer(
-        $"Download {SelectedBucket!.Name}", "Download",
+        Localization.Format("Transfer.DownloadBucket", SelectedBucket!.Name), Localization.Get("Transfer.Download"),
         (progress, ct) => Service.DownloadObjectsAsync(SelectedBucket.Name, [CurrentPrefix], destination, progress, ct));
 
     public async Task DeleteSelectionAsync()
@@ -283,7 +327,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             await Service.DeleteObjectsAsync(SelectedBucket!.Name, keys);
             await RefreshObjectsCoreAsync();
-            Status = $"Deleted {keys.Count} selected item{(keys.Count == 1 ? "" : "s")}.";
+            Status = Localization.Format("Status.DeletedSelection", keys.Count);
         });
     }
 
@@ -291,14 +335,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var keys = SelectedObjects.Select(item => item.Key).ToList();
         if (keys.Count == 0) return;
-        StartTransfer($"{(move ? "Move" : "Copy")} {keys.Count} item{(keys.Count == 1 ? "" : "s")}", move ? "Move" : "Copy",
+        StartTransfer(Localization.Format(move ? "Transfer.MoveItems" : "Transfer.CopyItems", keys.Count),
+            Localization.Get(move ? "Transfer.Move" : "Transfer.Copy"),
             (progress, ct) => Service.CopyObjectsAsync(
                 SelectedBucket!.Name, keys, CurrentPrefix, destinationBucket, destinationPrefix, move, progress, ct));
     }
 
     public void CopyPrefix(string destinationBucket, string destinationPrefix, bool move)
     {
-        StartTransfer($"{(move ? "Move" : "Copy")} prefix {CurrentPrefix}", move ? "Move" : "Copy",
+        StartTransfer(Localization.Format(move ? "Transfer.MovePrefix" : "Transfer.CopyPrefix", CurrentPrefix),
+            Localization.Get(move ? "Transfer.Move" : "Transfer.Copy"),
             (progress, ct) => Service.CopyObjectsAsync(
                 SelectedBucket!.Name, [CurrentPrefix], CurrentPrefix, destinationBucket, destinationPrefix, move, progress, ct));
     }
@@ -319,7 +365,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 await Service.DeleteObjectsAsync(SelectedBucket.Name, [item.Key]);
             }
             await RefreshObjectsCoreAsync();
-            Status = $"Renamed '{item.DisplayName}' to '{newName}'.";
+            Status = Localization.Format("Status.Renamed", item.DisplayName, newName);
         });
     }
 
@@ -329,19 +375,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await RunBusyAsync(async () =>
         {
             foreach (var item in files) await Service.RestoreObjectAsync(SelectedBucket!.Name, item.Key, days, tier);
-            Status = $"Requested restore for {files.Count} object{(files.Count == 1 ? "" : "s")}.";
+            Status = Localization.Format("Status.RestoreRequested", files.Count);
         });
     }
 
     public string PresignSelection(TimeSpan lifetime)
     {
         var item = SelectedObjects.FirstOrDefault(item => !item.IsFolder)
-            ?? throw new InvalidOperationException("Select a file to generate a URL.");
+            ?? throw new InvalidOperationException(Localization.Get("Status.SelectFile"));
         return Service.GetPresignedUrl(SelectedBucket!.Name, item.Key, lifetime, item.VersionId);
     }
 
     public void Synchronize(SyncOptions options) => StartTransfer(
-        $"Synchronize {options.Direction}", "Sync", async (progress, ct) =>
+        Localization.Format("Transfer.Synchronize", Localization.Get(options.Direction switch
+        {
+            SyncDirection.Upload => "Dialog.Upload",
+            SyncDirection.Download => "Dialog.Download",
+            _ => "Dialog.TwoWay"
+        })), Localization.Get("Transfer.Sync"), async (progress, ct) =>
         {
             await Service.SynchronizeAsync(options, progress, ct);
         });
@@ -351,7 +402,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await RunBusyAsync(async () =>
         {
             await Service.ExportObjectsCsvAsync(SelectedBucket!.Name, CurrentPrefix, destination);
-            Status = $"Exported object list to '{destination}'.";
+            Status = Localization.Format("Status.Exported", destination);
         });
     }
 
@@ -372,6 +423,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ResultSummary));
         OnPropertyChanged(nameof(GlobalFilter));
     }
+    partial void OnSelectedCountChanged(int value) => OnPropertyChanged(nameof(SelectedCountText));
 
     public void SetSelection(IEnumerable<ObjectItem> items)
     {
@@ -380,13 +432,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedCount = SelectedObjects.Count;
     }
 
+    private void ApplyLanguage(string language)
+    {
+        var option = Languages.FirstOrDefault(item => item.Code == language)
+            ?? Languages.First(item => item.Code == (language.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+                ? Localization.Chinese
+                : Localization.English));
+        SelectedLanguage = option;
+        OnPropertyChanged(nameof(SelectedLanguage));
+        Localization.SetLanguage(option.Code);
+        RefreshLocalizedText();
+        if (!_languageReady && SelectedProfile is null) Status = Localization.Get("Status.AddConnection");
+    }
+
+    private void RefreshLocalizedText()
+    {
+        if (IsBucketView) PageTitle = Localization.Get("Main.Buckets");
+        if (SelectedProfile is null) ProviderLabel = Localization.Get("Status.NoConnection");
+        OnPropertyChanged(nameof(LocationText));
+        OnPropertyChanged(nameof(ResultSummary));
+        OnPropertyChanged(nameof(SelectedCountText));
+    }
+
     private async Task RefreshBucketsCoreAsync()
     {
         var buckets = await Service.ListBucketsAsync();
         _allBuckets.Clear();
         _allBuckets.AddRange(buckets);
         IsBucketView = true;
-        PageTitle = "Buckets";
+        PageTitle = Localization.Get("Main.Buckets");
         FilterBuckets();
         OnPropertyChanged(nameof(LocationText));
     }
@@ -429,7 +503,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception error)
         {
             Error = S3Error.Describe(error);
-            Status = "The operation failed.";
+            Status = Localization.Get("Status.OperationFailed");
         }
         finally
         {
@@ -446,7 +520,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Direction = direction
         };
         Transfers.Insert(0, item);
-        item.Status = "Running";
+        item.Status = Localization.Get("Transfer.Running");
         _ = Task.Run(async () =>
         {
             try
@@ -458,7 +532,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 });
                 await action(progress, item.Cancellation.Token);
                 item.Progress = 100;
-                item.Status = "Completed";
+                item.Status = Localization.Get("Transfer.Completed");
                 item.IsCompleted = true;
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
                 {
@@ -467,12 +541,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             catch (OperationCanceledException)
             {
-                item.Status = "Cancelled";
+                item.Status = Localization.Get("Transfer.Cancelled");
                 item.IsFaulted = true;
             }
             catch (Exception error)
             {
-                item.Status = "Failed";
+                item.Status = Localization.Get("Transfer.Failed");
                 item.Detail = S3Error.Describe(error);
                 item.IsFaulted = true;
             }
@@ -487,9 +561,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Objects.Clear();
         SelectedBucket = null;
         IsBucketView = true;
-        PageTitle = "Buckets";
-        ProviderLabel = "No connection";
-        Status = "Add a connection to get started.";
+        PageTitle = Localization.Get("Main.Buckets");
+        ProviderLabel = Localization.Get("Status.NoConnection");
+        Status = Localization.Get("Status.AddConnection");
     }
 
     public void Dispose()

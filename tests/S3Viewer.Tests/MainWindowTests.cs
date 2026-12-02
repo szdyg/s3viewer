@@ -15,7 +15,8 @@ public sealed class MainWindowTests
     public void MainWindowLoadsRealXamlAndBrowserControls()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json");
-        var model = new MainViewModel(new ProfileStore(path), new S3ClientFactory());
+        var model = new MainViewModel(new ProfileStore(path), new S3ClientFactory(),
+            new AppSettingsStore(Path.Combine(Path.GetDirectoryName(path)!, "settings.json")));
         var window = new MainWindow { DataContext = model };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -31,8 +32,10 @@ public sealed class MainWindowTests
     public void MainWindowRendersPopulatedReferenceLayout()
     {
         if (Environment.GetEnvironmentVariable("S3VIEWER_SCREENSHOT") is not { Length: > 0 } path) return;
-        var store = new ProfileStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json"));
-        var model = new MainViewModel(store, new S3ClientFactory());
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new ProfileStore(Path.Combine(directory, "connections.json"));
+        var model = new MainViewModel(store, new S3ClientFactory(),
+            new AppSettingsStore(Path.Combine(directory, "settings.json")));
         model.Profiles.Add(new Models.ConnectionProfile { Name = "Production S3", Provider = "Amazon S3", Region = "us-east-1" });
         model.SelectedProfile = model.Profiles[0];
         model.ProviderLabel = "Amazon S3 · us-east-1";

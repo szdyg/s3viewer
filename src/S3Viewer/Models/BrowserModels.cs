@@ -1,3 +1,5 @@
+using S3Viewer.Services;
+
 namespace S3Viewer.Models;
 
 public sealed record BucketItem(string Name, DateTimeOffset? CreationDate)
@@ -21,8 +23,10 @@ public sealed class ObjectItem
 
     public string SizeText => IsFolder ? "—" : FormatSize(Size);
     public string ModifiedText => LastModified?.LocalDateTime.ToString("MMM d, yyyy, h:mm tt") ?? "—";
-    public string Kind => IsFolder ? "Folder" : IsDeleteMarker ? "Delete marker" : "File";
-    public string VersionText => string.IsNullOrEmpty(VersionId) ? "Current" : VersionId;
+    public string Kind => IsFolder
+        ? Localization.Get("Model.Folder")
+        : IsDeleteMarker ? Localization.Get("Model.DeleteMarker") : Localization.Get("Model.File");
+    public string VersionText => string.IsNullOrEmpty(VersionId) ? Localization.Get("Model.Current") : VersionId;
 
     public static string FormatSize(long? bytes)
     {

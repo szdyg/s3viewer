@@ -5,14 +5,14 @@
         x:Class="S3Viewer.Views.BucketConfigurationDialog"
         x:DataType="vm:BucketConfigurationViewModel"
         Width="1180" Height="760" MinWidth="940" MinHeight="620"
-        WindowStartupLocation="CenterOwner" Title="Bucket configuration">
+        WindowStartupLocation="CenterOwner" Title="{DynamicResource Configuration.Title}">
   <Grid Margin="24" RowDefinitions="Auto,Auto,*,52">
-    <TextBlock Text="Bucket configuration" Classes="h1" />
-    <TextBlock Grid.Row="1" Margin="0,5,0,18" Text="AWS SDK request JSON is bound to the current bucket before every write." Classes="meta" />
+    <TextBlock Text="{DynamicResource Configuration.Title}" Classes="h1" />
+    <TextBlock Grid.Row="1" Margin="0,5,0,18" Text="{DynamicResource Configuration.Description}" Classes="meta" />
     <Grid Grid.Row="2" ColumnDefinitions="280,20,*">
       <Border Classes="card" Padding="10">
         <Grid RowDefinitions="Auto,*">
-          <TextBlock Text="CONFIGURATION" Classes="section" Margin="8,4,8,10" />
+          <TextBlock Text="{DynamicResource Configuration.Section}" Classes="section" Margin="8,4,8,10" />
           <ListBox Grid.Row="1" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}" SelectionChanged="Operation_Changed">
             <ListBox.ItemTemplate><DataTemplate DataType="models:AdvancedOperationDescriptor"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Text="{Binding Group}" Classes="meta" Margin="0,2,0,0" /></StackPanel></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
@@ -22,31 +22,31 @@
         <TextBlock Text="{Binding SelectedOperation.Title}" Classes="h2" />
         <TextBlock Grid.Row="1" Text="{Binding SelectedOperation.Description}" TextWrapping="Wrap" Margin="0,4,0,12" MaxWidth="760" />
         <TabControl Grid.Row="2">
-          <TabItem Header="Write request">
+          <TabItem Header="{DynamicResource Configuration.WriteRequest}">
             <Grid RowDefinitions="Auto,*" Margin="0,12,0,0">
               <Grid ColumnDefinitions="140,300,*" Height="36" IsVisible="{Binding SelectedOperation.UsesConfigurationId}">
-                <TextBlock Classes="form-label" Text="Configuration ID" />
+                <TextBlock Classes="form-label" Text="{DynamicResource Configuration.Id}" />
                 <TextBox Grid.Column="1" Text="{Binding ConfigurationId}" />
               </Grid>
               <TextBox Grid.Row="1" Text="{Binding RequestJson}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" Margin="0,10,0,0" />
             </Grid>
           </TabItem>
-          <TabItem Header="Current configuration">
+          <TabItem Header="{DynamicResource Configuration.Current}">
             <TextBox Text="{Binding CurrentJson}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" Margin="0,12,0,0" />
           </TabItem>
         </TabControl>
         <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
-          <Button Content="Load" Click="Load_Click" IsEnabled="{Binding !IsBusy}" MinWidth="92" HorizontalAlignment="Left" />
+          <Button Content="{DynamicResource Configuration.Load}" Click="Load_Click" IsEnabled="{Binding !IsBusy}" MinWidth="92" HorizontalAlignment="Left" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
-            <Button Content="Delete configuration" Classes="danger" Click="Delete_Click" IsVisible="{Binding SelectedOperation.CanDelete}" IsEnabled="{Binding !IsBusy}" />
-            <Button Content="Save configuration" Classes="primary" Click="Save_Click" IsVisible="{Binding SelectedOperation.CanWrite}" IsEnabled="{Binding !IsBusy}" />
+            <Button Content="{DynamicResource Configuration.Delete}" Classes="danger" Click="Delete_Click" IsVisible="{Binding SelectedOperation.CanDelete}" IsEnabled="{Binding !IsBusy}" />
+            <Button Content="{DynamicResource Configuration.Save}" Classes="primary" Click="Save_Click" IsVisible="{Binding SelectedOperation.CanWrite}" IsEnabled="{Binding !IsBusy}" />
           </StackPanel>
         </Grid>
       </Grid>
     </Grid>
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
       <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Status}" /><TextBlock Text="{Binding Error}" Foreground="{StaticResource BrushRed}" TextWrapping="Wrap" /></StackPanel>
-      <Button Grid.Column="1" Content="Close" Click="Close_Click" MinWidth="92" HorizontalAlignment="Right" />
+      <Button Grid.Column="1" Content="{DynamicResource Dialog.Close}" Click="Close_Click" MinWidth="92" HorizontalAlignment="Right" />
     </Grid>
   </Grid>
 </Window>

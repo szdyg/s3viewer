@@ -15,8 +15,8 @@ public sealed partial class ConnectionDialog : Window
     public ConnectionDialog(ConnectionProfile? existing)
     {
         AvaloniaXamlLoader.Load(this);
-        Profile = existing?.Clone() ?? new ConnectionProfile();
-        if (existing is not null) Title = "Edit connection";
+        Profile = existing?.Clone() ?? new ConnectionProfile { Name = Localization.Get("Model.NewConnection") };
+        if (existing is not null) Title = Localization.Get("Dialog.EditConnection");
         this.FindControl<TextBox>("NameText")!.Text = Profile.Name;
         SelectCombo("ProviderCombo", Profile.Provider);
         this.FindControl<TextBox>("RegionText")!.Text = Profile.Region;
@@ -49,9 +49,9 @@ public sealed partial class ConnectionDialog : Window
         Profile.MaxRetries = (int)(this.FindControl<NumericUpDown>("RetriesNumber")!.Value ?? 3);
         if (string.IsNullOrWhiteSpace(Profile.Name) || string.IsNullOrWhiteSpace(Profile.Region) ||
             string.IsNullOrWhiteSpace(Profile.AccessKeyId) || string.IsNullOrWhiteSpace(Profile.SecretAccessKey))
-            throw new ArgumentException("Name, region, access key, and secret key are required.");
+            throw new ArgumentException(Localization.Get("Validation.ConnectionFieldsRequired"));
         if (Profile.IsCustomEndpoint && !Uri.TryCreate(Profile.Endpoint, UriKind.Absolute, out _))
-            throw new ArgumentException("Custom endpoint must be an absolute URL, including http:// or https://.");
+            throw new ArgumentException(Localization.Get("Validation.CustomEndpointAbsolute"));
         return Profile;
     }
 
@@ -60,11 +60,13 @@ public sealed partial class ConnectionDialog : Window
         var status = this.FindControl<TextBlock>("StatusText")!;
         try
         {
-            status.Text = "Testing connection…";
+            status.Text = Localization.Get("Dialog.TestingConnection");
             using var service = new S3Service(ReadProfile(), new S3ClientFactory());
             var buckets = await service.ListBucketsAsync();
             status.Foreground = Avalonia.Media.Brushes.SeaGreen;
-            status.Text = $"Connection succeeded. {buckets.Count} bucket{(buckets.Count == 1 ? "" : "s")} visible.";
+            status.Text = buckets.Count == 1
+                ? Localization.Get("Dialog.ConnectionSucceededOne")
+                : Localization.Format("Dialog.ConnectionSucceededMany", buckets.Count);
         }
         catch (Exception error)
         {
@@ -86,10 +88,13 @@ public sealed partial class ConnectionDialog : Window
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close(false);
     private string Text(string name) => this.FindControl<TextBox>(name)!.Text?.Trim() ?? "";
-    private string ComboText(string name) => (this.FindControl<ComboBox>(name)!.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
+    private string ComboText(string name) => this.FindControl<ComboBox>(name)!.SelectedItem is ComboBoxItem item
+        ? item.Tag?.ToString() ?? item.Content?.ToString() ?? ""
+        : "";
     private void SelectCombo(string name, string value)
     {
         var combo = this.FindControl<ComboBox>(name)!;
-        combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(item => item.Content?.ToString() == value) ?? combo.Items[0];
+        combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(item =>
+            (item.Tag?.ToString() ?? item.Content?.ToString()) == value) ?? combo.Items[0];
     }
 }

@@ -36,12 +36,12 @@ public sealed partial class ObjectPropertiesDialog : Window
         if (ViewModel.SelectedVersion is not { } version) return;
         var files = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Download object version",
+            Title = Localization.Get("Dialog.DownloadObjectVersion"),
             SuggestedFileName = Path.GetFileName(version.Key)
         });
         if (files is null) return;
         try { await _service.DownloadObjectAsync(_bucket, version.Key, files.Path.LocalPath, version.VersionId); }
-        catch (Exception error) { await new MessageDialog("Download failed", S3Error.Describe(error)).ShowDialog<bool>(this); }
+        catch (Exception error) { await new MessageDialog(Localization.Get("Dialog.DownloadFailed"), S3Error.Describe(error)).ShowDialog<bool>(this); }
     }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => Close();

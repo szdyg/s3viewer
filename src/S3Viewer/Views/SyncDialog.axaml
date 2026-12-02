@@ -1,17 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="S3Viewer.Views.SyncDialog"
-        Width="600" Height="450" WindowStartupLocation="CenterOwner" CanResize="False" Title="Folder synchronization">
+        Width="600" Height="450" WindowStartupLocation="CenterOwner" CanResize="False" Title="{DynamicResource Dialog.SyncTitle}">
   <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,52">
-    <TextBlock Text="Folder synchronization" Classes="h2" />
-    <Grid Grid.Row="1" ColumnDefinitions="150,*,8,Auto" Height="36" Margin="0,20,0,0"><TextBlock Classes="form-label" Text="Local directory" /><TextBox x:Name="DirectoryText" Grid.Column="1" /><Button Grid.Column="3" Content="Browse" Click="Browse_Click" MinWidth="84" /></Grid>
-    <Grid Grid.Row="2" ColumnDefinitions="150,*" Height="36" Margin="0,12,0,0"><TextBlock Classes="form-label" Text="Direction" /><ComboBox x:Name="DirectionCombo" Grid.Column="1" HorizontalAlignment="Stretch"><ComboBoxItem Content="Upload" /><ComboBoxItem Content="Download" /><ComboBoxItem Content="TwoWay" /></ComboBox></Grid>
-    <CheckBox x:Name="ChecksumCheck" Grid.Row="3" Content="Compare MD5 for non-multipart ETags" IsChecked="True" Margin="150,12,0,0" />
-    <CheckBox x:Name="DeleteCheck" Grid.Row="4" Content="Delete destination items missing from source" Margin="150,4,0,0" />
-    <TextBlock Grid.Row="5" Text="Two-way conflicts use the newest timestamp. Delete-missing is available only for one-way synchronization." Classes="meta" TextWrapping="Wrap" Margin="150,10,0,0" />
+    <TextBlock Text="{DynamicResource Dialog.SyncTitle}" Classes="h2" />
+    <Grid Grid.Row="1" ColumnDefinitions="150,*,8,Auto" Height="36" Margin="0,20,0,0"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.LocalDirectory}" /><TextBox x:Name="DirectoryText" Grid.Column="1" /><Button Grid.Column="3" Content="{DynamicResource Dialog.Browse}" Click="Browse_Click" MinWidth="84" /></Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="150,*" Height="36" Margin="0,12,0,0"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.Direction}" /><ComboBox x:Name="DirectionCombo" Grid.Column="1" HorizontalAlignment="Stretch"><ComboBoxItem Tag="Upload" Content="{DynamicResource Dialog.Upload}" /><ComboBoxItem Tag="Download" Content="{DynamicResource Dialog.Download}" /><ComboBoxItem Tag="TwoWay" Content="{DynamicResource Dialog.TwoWay}" /></ComboBox></Grid>
+    <CheckBox x:Name="ChecksumCheck" Grid.Row="3" Content="{DynamicResource Dialog.CompareChecksum}" IsChecked="True" Margin="150,12,0,0" />
+    <CheckBox x:Name="DeleteCheck" Grid.Row="4" Content="{DynamicResource Dialog.DeleteMissing}" Margin="150,4,0,0" />
+    <TextBlock Grid.Row="5" Text="{DynamicResource Dialog.SyncDescription}" Classes="meta" TextWrapping="Wrap" Margin="150,10,0,0" />
     <TextBlock x:Name="ErrorText" Grid.Row="6" Foreground="{StaticResource BrushRed}" TextWrapping="Wrap" VerticalAlignment="Center" />
     <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
-      <Button Content="Cancel" Click="Cancel_Click" MinWidth="92" /><Button Content="Start sync" Classes="primary" Click="Ok_Click" MinWidth="110" />
+      <Button Content="{DynamicResource Dialog.Cancel}" Click="Cancel_Click" MinWidth="92" /><Button Content="{DynamicResource Dialog.StartSync}" Classes="primary" Click="Ok_Click" MinWidth="110" />
     </StackPanel>
   </Grid>
 </Window>

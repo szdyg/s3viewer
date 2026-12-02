@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using S3Viewer.Services;
 
 namespace S3Viewer.Models;
 
@@ -10,7 +11,7 @@ public sealed partial class TransferItem : ObservableObject
     public CancellationTokenSource Cancellation { get; } = new();
 
     [ObservableProperty] private double _progress;
-    [ObservableProperty] private string _status = "Queued";
+    [ObservableProperty] private string _status = Localization.Get("Model.Queued");
     [ObservableProperty] private string _detail = "";
     [ObservableProperty] private bool _isCompleted;
     [ObservableProperty] private bool _isFaulted;

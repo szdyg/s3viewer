@@ -542,7 +542,7 @@ public sealed partial class S3Service : IDisposable
         var root = Path.GetFullPath(options.LocalDirectory);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException(root);
         if (options.Direction == SyncDirection.TwoWay && options.DeleteMissing)
-            throw new ArgumentException("Delete-missing is ambiguous for two-way sync; run a one-way sync instead.", nameof(options));
+            throw new ArgumentException(Localization.Get("Validation.TwoWayDeleteMissing"), nameof(options));
 
         var local = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToDictionary(
             path => Path.GetRelativePath(root, path).Replace('\\', '/'), path => path, StringComparer.OrdinalIgnoreCase);
@@ -673,7 +673,7 @@ public sealed partial class S3Service : IDisposable
         if (string.IsNullOrWhiteSpace(name) || name.Length is < 3 or > 63 || name.Any(char.IsUpper) ||
             name.StartsWith('.') || name.EndsWith('.') || name.Contains("..") ||
             !name.All(character => char.IsLower(character) || char.IsDigit(character) || character is '-' or '.'))
-            throw new ArgumentException("Bucket names must be 3–63 lowercase letters, digits, dots, or hyphens.");
+            throw new ArgumentException(Localization.Get("Validation.BucketName"));
     }
 
     public void Dispose()

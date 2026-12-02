@@ -139,7 +139,13 @@ public sealed partial class S3Service
             async (s, b, id, ct) => await s._client.DeleteBucketAnalyticsConfigurationAsync(new DeleteBucketAnalyticsConfigurationRequest { BucketName = b, AnalyticsId = RequireId(id) }, ct))
     };
 
-    public static IReadOnlyList<AdvancedOperationDescriptor> GetAdvancedOperations() => OperationList;
+    public static IReadOnlyList<AdvancedOperationDescriptor> GetAdvancedOperations() =>
+        OperationList.Select(operation => operation with
+        {
+            Title = Localization.Get($"Advanced.{operation.Id}.Title"),
+            Group = Localization.Get($"Advanced.Group.{operation.Group.Replace(" ", "")}"),
+            Description = Localization.Get($"Advanced.{operation.Id}.Description")
+        }).ToList();
 
     public async Task<AdvancedDocument> LoadAdvancedAsync(string operation, string bucket, string configurationId = "", CancellationToken ct = default)
     {
@@ -154,17 +160,17 @@ public sealed partial class S3Service
         }
         var request = BuildRequest(handler.RequestType, response, bucket, configurationId, operation);
         return new AdvancedDocument(
-            response is null ? "No configuration is currently present." : JsonConvert.SerializeObject(response, AdvancedJson),
+            response is null ? Localization.Get("Advanced.NoConfiguration") : JsonConvert.SerializeObject(response, AdvancedJson),
             JsonConvert.SerializeObject(request, AdvancedJson));
     }
 
     public async Task SaveAdvancedAsync(string operation, string bucket, string configurationId, string requestJson, CancellationToken ct = default)
     {
         var handler = Handler(operation);
-        if (handler.Write is null) throw new InvalidOperationException($"{operation} is read-only.");
-        if (string.IsNullOrWhiteSpace(requestJson)) throw new ArgumentException("A JSON request is required.", nameof(requestJson));
+        if (handler.Write is null) throw new InvalidOperationException(Localization.Format("Validation.AdvancedReadOnly", operation));
+        if (string.IsNullOrWhiteSpace(requestJson)) throw new ArgumentException(Localization.Get("Validation.JsonRequestRequired"), nameof(requestJson));
         var request = JsonConvert.DeserializeObject(requestJson, handler.RequestType, AdvancedJson)
-            ?? throw new ArgumentException("The JSON request is empty.", nameof(requestJson));
+            ?? throw new ArgumentException(Localization.Get("Validation.JsonRequestEmpty"), nameof(requestJson));
         SetIdentity(request, bucket, configurationId);
         await handler.Write(this, bucket, configurationId, request, ct);
     }
@@ -172,7 +178,7 @@ public sealed partial class S3Service
     public async Task DeleteAdvancedAsync(string operation, string bucket, string configurationId = "", CancellationToken ct = default)
     {
         var handler = Handler(operation);
-        if (handler.Delete is null) throw new InvalidOperationException($"{operation} cannot be deleted.");
+        if (handler.Delete is null) throw new InvalidOperationException(Localization.Format("Validation.AdvancedCannotDelete", operation));
         await handler.Delete(this, bucket, configurationId, ct);
     }
 
@@ -185,7 +191,7 @@ public sealed partial class S3Service
     public async Task PutObjectAclJsonAsync(string bucket, string key, string json, CancellationToken ct = default)
     {
         var request = JsonConvert.DeserializeObject<PutACLRequest>(json, AdvancedJson)
-            ?? throw new ArgumentException("A JSON ACL request is required.", nameof(json));
+            ?? throw new ArgumentException(Localization.Get("Validation.JsonAclRequired"), nameof(json));
         request.BucketName = bucket;
         request.Key = key;
         await _client.PutACLAsync(request, ct);
@@ -194,7 +200,7 @@ public sealed partial class S3Service
     private static AdvancedHandler Handler(string operation) =>
         Handlers.TryGetValue(operation, out var handler)
             ? handler
-            : throw new ArgumentOutOfRangeException(nameof(operation), operation, "Unknown advanced operation.");
+            : throw new ArgumentOutOfRangeException(nameof(operation), operation, Localization.Get("Validation.UnknownAdvancedOperation"));
 
     private static object BuildRequest(Type type, object? response, string bucket, string configurationId, string operation)
     {
@@ -205,7 +211,7 @@ public sealed partial class S3Service
         }
         else
         {
-            request = Activator.CreateInstance(type) ?? throw new InvalidOperationException($"Cannot create {type.Name}.");
+            request = Activator.CreateInstance(type) ?? throw new InvalidOperationException(Localization.Format("Validation.CannotCreateRequest", type.Name));
             if (response is not null) CopyMatchingProperties(response, request);
         }
         SetIdentity(request, bucket, configurationId);
@@ -252,5 +258,5 @@ public sealed partial class S3Service
             "NoSuchPublicAccessBlockConfiguration";
 
     private static string RequireId(string value) =>
-        string.IsNullOrWhiteSpace(value) ? throw new ArgumentException("A configuration ID is required.") : value;
+        string.IsNullOrWhiteSpace(value) ? throw new ArgumentException(Localization.Get("Validation.ConfigurationIdRequired")) : value;
 }

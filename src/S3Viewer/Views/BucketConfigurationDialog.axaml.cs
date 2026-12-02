@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using S3Viewer.Services;
 using S3Viewer.ViewModels;
 
 namespace S3Viewer.Views;
@@ -27,9 +28,9 @@ public sealed partial class BucketConfigurationDialog : Window
         var operation = ViewModel.SelectedOperation;
         if (operation is null) return;
         var result = await new MessageDialog(
-            "Delete configuration",
-            $"Delete the {operation.Title} configuration from '{ViewModel.Bucket}'? This does not delete the bucket or its objects.",
-            true, "Delete").ShowDialog<bool>(this);
+            Localization.Get("Configuration.DeleteTitle"),
+            Localization.Format("Configuration.DeleteMessage", operation.Title, ViewModel.Bucket),
+            true, Localization.Get("Configuration.DeleteAction")).ShowDialog<bool>(this);
         if (result) await ViewModel.DeleteAsync();
     }
 

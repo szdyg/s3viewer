@@ -12,7 +12,7 @@ public static class S3Path
 
     public static string Combine(string? prefix, string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A name is required.", nameof(name));
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(Localization.Get("Validation.NameRequired"), nameof(name));
         name = name.Replace('\\', '/').Trim('/');
         ValidateSegments(name);
         return NormalizePrefix(prefix) + name;
@@ -32,26 +32,26 @@ public static class S3Path
         var source = NormalizePrefix(sourcePrefix);
         var destination = NormalizePrefix(destinationPrefix);
         if (source.Length > 0 && !key.StartsWith(source, StringComparison.Ordinal))
-            throw new ArgumentException($"Key '{key}' is outside source prefix '{source}'.", nameof(key));
+            throw new ArgumentException(Localization.Format("Validation.KeyOutsidePrefix", key, source), nameof(key));
         return destination + key[source.Length..];
     }
 
     public static string SafeLocalPath(string root, string key)
     {
-        if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException("A local directory is required.", nameof(root));
+        if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException(Localization.Get("Validation.LocalDirectoryRequired"), nameof(root));
         ValidateSegments(key);
         var fullRoot = Path.GetFullPath(root);
         var relative = key.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
         var result = Path.GetFullPath(Path.Combine(fullRoot, relative));
         var rootWithSeparator = fullRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!result.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Object key '{key}' resolves outside the download directory.");
+            throw new InvalidOperationException(Localization.Format("Validation.UnsafeDownloadPath", key));
         return result;
     }
 
     private static void ValidateSegments(string value)
     {
         if (value.Split('/').Any(segment => segment is "." or ".."))
-            throw new ArgumentException("Dot path segments are not supported.", nameof(value));
+            throw new ArgumentException(Localization.Get("Validation.DotSegments"), nameof(value));
     }
 }

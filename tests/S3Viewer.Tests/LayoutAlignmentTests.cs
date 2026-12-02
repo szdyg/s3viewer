@@ -18,7 +18,8 @@ public sealed class LayoutAlignmentTests
     {
         var window = new MainWindow { DataContext = new ViewModels.MainViewModel(
             new Services.ProfileStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json")),
-            new Services.S3ClientFactory()) };
+            new Services.S3ClientFactory(), new Services.AppSettingsStore(Path.Combine(
+                Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json"))) };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
@@ -63,7 +64,8 @@ public sealed class LayoutAlignmentTests
     {
         var model = new ViewModels.MainViewModel(
             new Services.ProfileStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json")),
-            new Services.S3ClientFactory());
+            new Services.S3ClientFactory(), new Services.AppSettingsStore(Path.Combine(
+                Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json")));
         model.Buckets.Add(new Models.BucketItem("application-assets", DateTimeOffset.Now));
         var window = new MainWindow { DataContext = model };
         window.Show();

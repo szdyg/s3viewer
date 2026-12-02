@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using S3Viewer.Models;
+using S3Viewer.Services;
 
 namespace S3Viewer.Views;
 
@@ -31,8 +32,8 @@ public sealed partial class SyncDialog : Window
         try
         {
             var directory = this.FindControl<TextBox>("DirectoryText")!.Text?.Trim() ?? "";
-            if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Select an existing local directory.");
-            var direction = Enum.Parse<SyncDirection>((this.FindControl<ComboBox>("DirectionCombo")!.SelectedItem as ComboBoxItem)!.Content!.ToString()!);
+            if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(Localization.Get("Dialog.ExistingDirectoryRequired"));
+            var direction = Enum.Parse<SyncDirection>((this.FindControl<ComboBox>("DirectionCombo")!.SelectedItem as ComboBoxItem)!.Tag!.ToString()!);
             Options = new SyncOptions(directory, _bucket, _prefix, direction,
                 this.FindControl<CheckBox>("DeleteCheck")!.IsChecked == true,
                 this.FindControl<CheckBox>("ChecksumCheck")!.IsChecked == true);

@@ -14,9 +14,9 @@ public sealed class S3ClientFactory : IS3ClientFactory
 {
     public IAmazonS3 Create(ConnectionProfile profile)
     {
-        if (string.IsNullOrWhiteSpace(profile.AccessKeyId)) throw new ArgumentException("Access Key ID is required.", nameof(profile));
-        if (string.IsNullOrWhiteSpace(profile.SecretAccessKey)) throw new ArgumentException("Secret Access Key is required.", nameof(profile));
-        if (string.IsNullOrWhiteSpace(profile.Region)) throw new ArgumentException("Region is required.", nameof(profile));
+        if (string.IsNullOrWhiteSpace(profile.AccessKeyId)) throw new ArgumentException(Localization.Get("Validation.AccessKeyRequired"), nameof(profile));
+        if (string.IsNullOrWhiteSpace(profile.SecretAccessKey)) throw new ArgumentException(Localization.Get("Validation.SecretKeyRequired"), nameof(profile));
+        if (string.IsNullOrWhiteSpace(profile.Region)) throw new ArgumentException(Localization.Get("Validation.RegionRequired"), nameof(profile));
 
         AWSCredentials credentials = string.IsNullOrWhiteSpace(profile.SessionToken)
             ? new BasicAWSCredentials(profile.AccessKeyId, profile.SecretAccessKey)

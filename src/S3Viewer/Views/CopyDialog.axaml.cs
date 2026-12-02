@@ -25,7 +25,7 @@ public sealed partial class CopyDialog : Window
             DestinationBucket = this.FindControl<TextBox>("BucketText")!.Text?.Trim() ?? "";
             DestinationPrefix = S3Path.NormalizePrefix(this.FindControl<TextBox>("PrefixText")!.Text);
             Move = this.FindControl<CheckBox>("MoveCheck")!.IsChecked == true;
-            if (string.IsNullOrWhiteSpace(DestinationBucket)) throw new ArgumentException("A destination bucket is required.");
+            if (string.IsNullOrWhiteSpace(DestinationBucket)) throw new ArgumentException(Localization.Get("Dialog.DestinationRequired"));
             Close(true);
         }
         catch (Exception error) { this.FindControl<TextBlock>("ErrorText")!.Text = error.Message; }

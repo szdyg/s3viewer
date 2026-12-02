@@ -14,7 +14,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     [ObservableProperty] private AdvancedOperationDescriptor? _selectedOperation;
     [ObservableProperty] private string _configurationId = "";
-    [ObservableProperty] private string _currentJson = "Select Load to read this configuration.";
+    [ObservableProperty] private string _currentJson = Localization.Get("Configuration.InitialJson");
     [ObservableProperty] private string _requestJson = "{}";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _error = "";
@@ -40,7 +40,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         var document = await _service.LoadAdvancedAsync(SelectedOperation!.Id, _bucket, ConfigurationId);
         CurrentJson = document.CurrentJson;
         RequestJson = document.RequestJson;
-        Status = $"Loaded {SelectedOperation.Title}.";
+        Status = Localization.Format("Configuration.Loaded", SelectedOperation.Title);
     }
 
     public async Task SaveAsync()
@@ -49,7 +49,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         await RunAsync(async () =>
         {
             await _service.SaveAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId, RequestJson);
-            Status = $"Saved {SelectedOperation.Title}.";
+            Status = Localization.Format("Configuration.Saved", SelectedOperation.Title);
             await LoadCoreAsync();
         });
     }
@@ -60,7 +60,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         await RunAsync(async () =>
         {
             await _service.DeleteAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId);
-            Status = $"Deleted {SelectedOperation.Title}.";
+            Status = Localization.Format("Configuration.Deleted", SelectedOperation.Title);
             await LoadCoreAsync();
         });
     }
@@ -71,7 +71,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         IsBusy = true;
         Error = "";
         try { await action(); }
-        catch (Exception error) { Error = S3Error.Describe(error); Status = "The configuration operation failed."; }
+        catch (Exception error) { Error = S3Error.Describe(error); Status = Localization.Get("Configuration.Failed"); }
         finally { IsBusy = false; }
     }
 }

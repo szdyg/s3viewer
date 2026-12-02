@@ -30,6 +30,12 @@ public sealed partial class MainWindow : Window
         await ViewModel.InitializeAsync();
     }
 
+    private async void Language_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: LanguageOption language })
+            await ViewModel.ChangeLanguageAsync(language);
+    }
+
     private async void AddConnection_Click(object? sender, RoutedEventArgs e)
     {
         var dialog = new ConnectionDialog();
@@ -54,7 +60,9 @@ public sealed partial class MainWindow : Window
     private async void DeleteConnection_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedProfile is not { } selected) return;
-        if (await Confirm("Remove connection", $"Remove '{selected.Name}' from S3 Viewer? No buckets or objects are changed.", "Remove"))
+        if (await Confirm(Localization.Get("Main.RemoveConnection"),
+            Localization.Format("MainPrompt.RemoveConnectionMessage", selected.Name),
+            Localization.Get("MainPrompt.Remove")))
             await ViewModel.DeleteProfileAsync(selected);
     }
 
@@ -69,14 +77,17 @@ public sealed partial class MainWindow : Window
 
     private async void CreateBucket_Click(object? sender, RoutedEventArgs e)
     {
-        var dialog = new InputDialog("Create bucket", "Bucket name", acceptText: "Create bucket");
+        var dialog = new InputDialog(Localization.Get("Main.CreateBucket"), Localization.Get("MainPrompt.BucketName"),
+            acceptText: Localization.Get("Main.CreateBucket"));
         if (await dialog.ShowDialog<bool>(this)) await ViewModel.CreateBucketAsync(dialog.Value);
     }
 
     private async void DeleteBucket_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedBucket is not { } bucket) return;
-        if (await Confirm("Delete bucket", $"Permanently delete '{bucket.Name}'? S3 requires the bucket to be empty.", "Delete bucket"))
+        if (await Confirm(Localization.Get("MainPrompt.DeleteBucket"),
+            Localization.Format("MainPrompt.DeleteBucketMessage", bucket.Name),
+            Localization.Get("MainPrompt.DeleteBucket")))
             await ViewModel.DeleteBucketAsync(bucket);
     }
 
@@ -99,33 +110,34 @@ public sealed partial class MainWindow : Window
 
     private async void NewFolder_Click(object? sender, RoutedEventArgs e)
     {
-        var dialog = new InputDialog("Create new folder", "Folder name", acceptText: "Create folder");
+        var dialog = new InputDialog(Localization.Get("MainPrompt.CreateFolderTitle"), Localization.Get("MainPrompt.FolderName"),
+            acceptText: Localization.Get("MainPrompt.CreateFolder"));
         if (await dialog.ShowDialog<bool>(this)) await ViewModel.CreateFolderAsync(dialog.Value);
     }
 
     private async void UploadFiles_Click(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = "Upload files" });
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = Localization.Get("MainPrompt.UploadFiles") });
         if (files.Count > 0) ViewModel.UploadFiles(files.Select(file => file.Path.LocalPath).ToList());
     }
 
     private async void UploadFolder_Click(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = "Upload folder" });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("Main.UploadFolder") });
         if (folders.Count > 0) ViewModel.UploadFolder(folders[0].Path.LocalPath);
     }
 
     private async void Download_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedObjects.Count == 0) return;
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = "Download selected objects" });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("MainPrompt.DownloadSelection") });
         if (folders.Count > 0) ViewModel.DownloadSelection(folders[0].Path.LocalPath);
     }
 
     private async void DownloadPrefix_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedBucket is null) return;
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = "Download entire prefix" });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("Main.DownloadPrefix") });
         if (folders.Count > 0) ViewModel.DownloadBucket(folders[0].Path.LocalPath);
     }
 
@@ -133,7 +145,8 @@ public sealed partial class MainWindow : Window
     {
         var count = ViewModel.SelectedObjects.Count;
         if (count == 0) return;
-        if (await Confirm("Delete objects", $"Permanently delete {count} selected item{(count == 1 ? "" : "s")} and all objects below selected folders?", "Delete"))
+        if (await Confirm(Localization.Get("MainPrompt.DeleteObjects"),
+            Localization.Format("MainPrompt.DeleteObjectsMessage", count), Localization.Get("MainPrompt.Delete")))
             await ViewModel.DeleteSelectionAsync();
     }
 
@@ -156,7 +169,8 @@ public sealed partial class MainWindow : Window
     private async void Rename_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedObjects.FirstOrDefault() is not { } item) return;
-        var dialog = new InputDialog("Rename object", "New name", item.DisplayName.TrimEnd('/'), "Rename");
+        var dialog = new InputDialog(Localization.Get("MainPrompt.RenameObject"), Localization.Get("MainPrompt.NewName"),
+            item.DisplayName.TrimEnd('/'), Localization.Get("Main.Rename"));
         if (await dialog.ShowDialog<bool>(this)) await ViewModel.RenameAsync(item, dialog.Value);
     }
 
@@ -179,27 +193,31 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var input = new InputDialog("Generate presigned URL", "Lifetime in minutes (1–10080)", "60", "Generate");
+            var input = new InputDialog(Localization.Get("Main.GeneratePresignedUrl"), Localization.Get("MainPrompt.UrlLifetime"),
+                "60", Localization.Get("MainPrompt.Generate"));
             if (!await input.ShowDialog<bool>(this)) return;
-            if (!int.TryParse(input.Value, out var minutes) || minutes is < 1 or > 10080) throw new ArgumentException("Lifetime must be between 1 and 10080 minutes.");
+            if (!int.TryParse(input.Value, out var minutes) || minutes is < 1 or > 10080)
+                throw new ArgumentException(Localization.Get("MainPrompt.UrlLifetimeInvalid"));
             var url = ViewModel.PresignSelection(TimeSpan.FromMinutes(minutes));
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(url);
-            await new MessageDialog("Presigned URL copied", url).ShowDialog<bool>(this);
+            await new MessageDialog(Localization.Get("MainPrompt.UrlCopied"), url).ShowDialog<bool>(this);
         }
-        catch (Exception error) { await ShowError("Generate URL", error); }
+        catch (Exception error) { await ShowError(Localization.Get("MainPrompt.GenerateUrl"), error); }
     }
 
     private async void Restore_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var days = new InputDialog("Restore archived objects", "Days the restored copy remains available", "7", "Next");
+            var days = new InputDialog(Localization.Get("MainPrompt.RestoreObjects"), Localization.Get("MainPrompt.RestoreDays"),
+                "7", Localization.Get("Main.Next"));
             if (!await days.ShowDialog<bool>(this)) return;
-            var tier = new InputDialog("Restore archived objects", "Retrieval tier: Standard, Expedited, or Bulk", "Standard", "Restore");
+            var tier = new InputDialog(Localization.Get("MainPrompt.RestoreObjects"), Localization.Get("MainPrompt.RetrievalTier"),
+                "Standard", Localization.Get("MainPrompt.Restore"));
             if (!await tier.ShowDialog<bool>(this)) return;
             await ViewModel.RestoreSelectionAsync(int.Parse(days.Value), tier.Value);
         }
-        catch (Exception error) { await ShowError("Restore objects", error); }
+        catch (Exception error) { await ShowError(Localization.Get("MainPrompt.RestoreObjects"), error); }
     }
 
     private async void OpenFile_Click(object? sender, RoutedEventArgs e)
@@ -212,7 +230,7 @@ public sealed partial class MainWindow : Window
             await ViewModel.Service.DownloadObjectAsync(ViewModel.SelectedBucket.Name, item.Key, path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
-        catch (Exception error) { await ShowError("Open object", error); }
+        catch (Exception error) { await ShowError(Localization.Get("MainPrompt.OpenObject"), error); }
     }
 
     private async void ExportCsv_Click(object? sender, RoutedEventArgs e)
@@ -220,7 +238,7 @@ public sealed partial class MainWindow : Window
         if (ViewModel.SelectedBucket is null) return;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export object list",
+            Title = Localization.Get("MainPrompt.ExportObjects"),
             SuggestedFileName = $"{ViewModel.SelectedBucket.Name}-objects.csv",
             DefaultExtension = "csv"
         });
@@ -248,7 +266,8 @@ public sealed partial class MainWindow : Window
     {
         if (ViewModel.SelectedBucket is null)
         {
-            await new MessageDialog("Select a bucket", "Open a bucket before managing its incomplete multipart uploads.").ShowDialog<bool>(this);
+            await new MessageDialog(Localization.Get("MainPrompt.SelectBucket"),
+                Localization.Get("MainPrompt.SelectBucketMessage")).ShowDialog<bool>(this);
             return;
         }
         var dialog = new MultipartDialog(ViewModel.Service, ViewModel.SelectedBucket.Name);

@@ -69,7 +69,7 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
             catch (Amazon.S3.AmazonS3Exception) { }
             Versions.Clear();
             foreach (var version in await _service.ListVersionsAsync(_bucket, Key)) Versions.Add(version);
-            Status = "Object settings loaded.";
+            Status = Localization.Get("Properties.Loaded");
         });
     }
 
@@ -89,7 +89,7 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
                 Metadata = ParsePairs(MetadataText)
             };
             await _service.UpdateObjectMetadataAsync(_bucket, Key, updated, _metadata.ETag, StorageClass);
-            Status = "Metadata saved with ETag concurrency checking.";
+            Status = Localization.Get("Properties.MetadataSaved");
         });
     }
 
@@ -99,14 +99,14 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
         {
             var tags = ParsePairs(TagsText).Select(pair => new Tag { Key = pair.Key, Value = pair.Value }).ToList();
             await _service.PutObjectTagsAsync(_bucket, Key, tags);
-            Status = "Object tags saved.";
+            Status = Localization.Get("Properties.TagsSaved");
         });
     }
 
     public async Task SaveAclAsync() => await RunAsync(async () =>
     {
         await _service.PutObjectAclJsonAsync(_bucket, Key, AclJson);
-        Status = "Object ACL saved.";
+        Status = Localization.Get("Properties.AclSaved");
     });
 
     public async Task SaveLockAsync() => await RunAsync(async () =>
@@ -114,7 +114,7 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(RetentionMode))
         {
             if (!DateTimeOffset.TryParse(RetainUntil, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until))
-                throw new ArgumentException("Retain-until must be a valid UTC date and time.");
+                throw new ArgumentException(Localization.Get("Validation.RetainUntilUtc"));
             await _service.PutRetentionAsync(_bucket, Key, new ObjectLockRetention
             {
                 Mode = new ObjectLockRetentionMode(RetentionMode),
@@ -122,13 +122,13 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
             }, false);
         }
         await _service.PutLegalHoldAsync(_bucket, Key, LegalHold);
-        Status = "Object Lock settings saved.";
+        Status = Localization.Get("Properties.LockSaved");
     });
 
     public async Task RestoreVersionAsync(ObjectItem version) => await RunAsync(async () =>
     {
         await _service.RestoreVersionAsync(_bucket, Key, version.VersionId);
-        Status = $"Restored version {version.VersionId} as the current version.";
+        Status = Localization.Format("Properties.RestoredVersion", version.VersionId);
     });
 
     private async Task RunAsync(Func<Task> action)
@@ -137,7 +137,7 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
         IsBusy = true;
         Error = "";
         try { await action(); }
-        catch (Exception error) { Error = S3Error.Describe(error); Status = "The object operation failed."; }
+        catch (Exception error) { Error = S3Error.Describe(error); Status = Localization.Get("Properties.Failed"); }
         finally { IsBusy = false; }
     }
 
@@ -147,7 +147,7 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
         foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var separator = raw.IndexOf('=');
-            if (separator <= 0) throw new ArgumentException($"Expected key=value, got '{raw}'.");
+            if (separator <= 0) throw new ArgumentException(Localization.Format("Validation.PairFormat", raw));
             result[raw[..separator].Trim()] = raw[(separator + 1)..].Trim();
         }
         return result;
