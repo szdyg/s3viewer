@@ -1,50 +1,52 @@
 # S3 Viewer
 
-基于 **C# / Avalonia** 的跨平台桌面 S3 管理客户端，支持 Windows、macOS 和 Linux。功能以 `s3browser-ui.exe` 的 S3 管理面为参考重新实现，界面风格参考 [maydotinc/s3-viewer](https://github.com/maydotinc/s3-viewer)。
+**English** | [简体中文](README.zh-CN.md)
 
-支持 AWS S3、Cloudflare R2、MinIO、Backblaze B2、Wasabi 以及其他 S3 兼容端点。
+A cross-platform desktop S3 management client built with **C# / Avalonia** for Windows, macOS, and Linux. Its S3 management features are reimplemented with reference to `s3browser-ui.exe`, and its UI style is inspired by [maydotinc/s3-viewer](https://github.com/maydotinc/s3-viewer).
 
-## 功能
+Supports AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi, and other S3-compatible endpoints.
 
-### 连接与凭证
+## Features
 
-- 保存、编辑、删除和测试连接。
-- 支持 Access Key、Secret Access Key、Session Token。
-- 支持自定义 Region、Endpoint、Signature V2/V4、Path-style、HTTP/HTTPS、双栈和 Transfer Acceleration。
-- Secret Access Key 和 Session Token 使用当前系统账户的安全存储：Windows **DPAPI**、macOS **Keychain**、Linux **Secret Service/libsecret**。
+### Connections and Credentials
 
-### 桶与对象
+- Save, edit, delete, and test connections.
+- Supports Access Key, Secret Access Key, and Session Token.
+- Supports custom Region, Endpoint, Signature V2/V4, Path-style, HTTP/HTTPS, dual-stack, and Transfer Acceleration.
+- Secret Access Key and Session Token use the current OS account's secure storage: **DPAPI** on Windows, **Keychain** on macOS, and **Secret Service/libsecret** on Linux.
 
-- 列出、创建、删除、筛选和刷新桶。
-- 分页浏览对象、文件夹导航、前缀筛选。
-- 上传文件/目录、拖放上传、下载选中项或整个前缀。
-- 递归复制、移动、重命名和批量删除。
-- 生成预签名 URL、归档对象取回、导出 CSV。
-- 查看和修改 HTTP 元数据、自定义 Metadata、标签、ACL、Storage Class。
-- 管理 Object Lock、Legal Hold、历史版本下载和恢复。
+### Buckets and Objects
 
-### 高级配置
+- List, create, delete, filter, and refresh buckets.
+- Browse objects with pagination, navigate folders, and filter by prefix.
+- Upload files/directories, upload by drag and drop, and download selected items or entire prefixes.
+- Recursively copy, move, rename, and delete items in bulk.
+- Generate presigned URLs, restore archived objects, and export CSV.
+- View and modify HTTP metadata, custom metadata, tags, ACLs, and Storage Class.
+- Manage Object Lock and Legal Hold, and download or restore previous versions.
 
-桶配置编辑器支持读取、创建、更新以及适用时的删除操作：
+### Advanced Configuration
 
-- ACL、Bucket Policy、Policy Status、Public Access Block、Object Ownership。
-- CORS、Lifecycle、Versioning、Default Encryption、Server Access Logging。
-- Static Website、Requester Pays、Transfer Acceleration、Object Lock。
-- Bucket Tags、Event Notifications、Replication。
-- Intelligent-Tiering、Inventory、Metrics、Storage Analytics。
+The bucket configuration editor supports reading, creating, updating, and deleting configurations where applicable:
 
-另提供大文件分段复制、传输进度与取消、目录同步，以及未完成 Multipart Upload 的查询和中止。
+- ACL, Bucket Policy, Policy Status, Public Access Block, and Object Ownership.
+- CORS, Lifecycle, Versioning, Default Encryption, and Server Access Logging.
+- Static Website, Requester Pays, Transfer Acceleration, and Object Lock.
+- Bucket Tags, Event Notifications, and Replication.
+- Intelligent-Tiering, Inventory, Metrics, and Storage Analytics.
 
-## 环境要求
+Also includes multipart copy for large files, transfer progress and cancellation, directory synchronization, and listing and aborting incomplete multipart uploads.
 
-- Windows 10/11、macOS 或 Linux。
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)。
-- Linux 需要安装 `secret-tool`（通常来自 `libsecret-tools` 包）并运行 Secret Service。
-- 一个可访问的 S3 或 S3 兼容服务账户。
+## Requirements
 
-应用与测试项目均面向 `net10.0`，凭证保护按平台使用系统安全存储。
+- Windows 10/11, macOS, or Linux.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download).
+- Linux requires `secret-tool` (usually provided by the `libsecret-tools` package) and a running Secret Service.
+- An accessible S3 or S3-compatible service account.
 
-## 构建与运行
+Both the application and test projects target `net10.0`. Credentials are protected using platform secure storage.
+
+## Build and Run
 
 ```powershell
 dotnet restore S3Viewer.sln
@@ -52,52 +54,52 @@ dotnet build S3Viewer.sln
 dotnet run --project src/S3Viewer
 ```
 
-也可以直接运行构建产物：
+You can also run the build output directly:
 
 ```text
 src/S3Viewer/bin/Debug/net10.0/
 ```
 
-## 测试
+## Testing
 
 ```powershell
 dotnet test tests/S3Viewer.Tests/S3Viewer.Tests.csproj
 ```
 
-测试覆盖：
+Test coverage includes:
 
-- S3 Key、空前缀和本地下载路径安全。
-- 系统安全存储边界、凭证加密与解密回读。
-- 对象分页、版本化配置和 AWS 常量 JSON 转换。
-- 元数据条件更新与 ACL 保留。
-- Avalonia XAML 加载、工具栏和表单控件边界对齐。
+- S3 keys, empty prefixes, and safe local download paths.
+- Platform secure-storage boundaries and credential encryption/decryption round trips.
+- Object pagination, versioning configuration, and AWS constant JSON conversion.
+- Conditional metadata updates and ACL preservation.
+- Avalonia XAML loading and bounds alignment for toolbar and form controls.
 
-项目还使用 Avalonia Headless + Skia 进行真实布局渲染测试；在线 S3 读写需要有效的服务账户，不包含在离线单元测试中。
+The project also uses Avalonia Headless + Skia for real layout rendering tests. Online S3 reads and writes require a valid service account and are not included in the offline unit tests.
 
-## 使用说明
+## Usage
 
-1. 选择 **Add connection**。
-2. 填写连接名称、Region（可留空）、Access Key 和 Secret Access Key。
-3. 使用兼容服务时填写完整 Endpoint，例如 `https://s3.example.com`，并按服务要求选择 Path-style。
-4. 选择 **Test connection**，成功后保存并连接。
-5. 双击桶进入对象列表；双击文件夹进入下一级，双击文件打开属性。
+1. Select **Add connection**.
+2. Enter a connection name, Region (optional), Access Key, and Secret Access Key.
+3. For a compatible service, enter the full Endpoint, such as `https://s3.example.com`, and select Path-style if required by the service.
+4. Select **Test connection**, then save and connect after the test succeeds.
+5. Double-click a bucket to open its object list. Double-click a folder to enter it, or double-click a file to open its properties.
 
-### 高级 JSON 配置
+### Advanced JSON Configuration
 
-在桶页面选择 **Bucket configuration**：
+On the bucket page, select **Bucket configuration**:
 
-1. 在左侧选择配置类型。
-2. 选择 **Load** 读取当前配置并生成写入请求。
-3. 在 **Write request** 中编辑 JSON。
-4. 选择 **Save configuration**；支持删除的配置会同时显示删除按钮。
+1. Select a configuration type on the left.
+2. Select **Load** to read the current configuration and generate a write request.
+3. Edit the JSON in **Write request**.
+4. Select **Save configuration**. A delete button is also shown for configurations that support deletion.
 
-JSON 使用 AWSSDK.S3 请求模型的属性名。保存前会强制绑定当前桶，Intelligent-Tiering、Inventory、Metrics 和 Analytics 还需要 Configuration ID。
+JSON uses property names from the AWSSDK.S3 request models. Saving forcibly binds the request to the current bucket. Intelligent-Tiering, Inventory, Metrics, and Analytics also require a Configuration ID.
 
-例如启用版本控制：
+Example for enabling versioning:
 
 ```json
 {
-  "BucketName": "保存时会被当前桶替换",
+  "BucketName": "Replaced with the current bucket on save",
   "VersioningConfig": {
     "Status": "Enabled",
     "EnableMfaDelete": false
@@ -105,34 +107,34 @@ JSON 使用 AWSSDK.S3 请求模型的属性名。保存前会强制绑定当前�
 }
 ```
 
-> 删除对象、删除桶配置、同步时删除缺失项以及修改 Object Lock 都可能产生不可逆影响，操作前应核对桶和前缀。
+> Deleting objects or bucket configurations, deleting missing items during synchronization, and modifying Object Lock can have irreversible effects. Verify the bucket and prefix before proceeding.
 
-## 本地数据
+## Local Data
 
-连接配置默认保存在系统本地应用数据目录的 `S3Viewer/connections.json`：
+Connection settings are stored by default in `S3Viewer/connections.json` under the OS local application-data directory:
 
-- Windows：`%LOCALAPPDATA%\S3Viewer\connections.json`
-- macOS：`~/Library/Application Support/S3Viewer/connections.json`
-- Linux：`$XDG_DATA_HOME/S3Viewer/connections.json` 或 `~/.local/share/S3Viewer/connections.json`
+- Windows: `%LOCALAPPDATA%\S3Viewer\connections.json`
+- macOS: `~/Library/Application Support/S3Viewer/connections.json`
+- Linux: `$XDG_DATA_HOME/S3Viewer/connections.json` or `~/.local/share/S3Viewer/connections.json`
 
-Windows 文件中的 Secret Access Key 和 Session Token 为 DPAPI 密文；macOS 和 Linux 文件仅保存 Keychain 或 Secret Service 条目引用，密钥本身保存在系统密钥库中。临时打开的文件写入系统临时目录下的 `S3Viewer` 子目录。
+On Windows, Secret Access Key and Session Token values in the file are DPAPI ciphertext. On macOS and Linux, the file stores only Keychain or Secret Service entry references; the secrets themselves remain in the system key store. Files opened temporarily are written to the `S3Viewer` subdirectory under the system temporary directory.
 
-## 项目结构
+## Project Structure
 
 ```text
 src/S3Viewer/
-  Models/        连接、对象、传输和高级配置模型
-  Services/      S3 API、传输、同步、凭证和路径处理
-  ViewModels/    浏览、配置和对象属性状态
-  Views/         主窗口与各管理对话框
-  Styles/        统一视觉和布局规范
+  Models/        Connection, object, transfer, and advanced configuration models
+  Services/      S3 APIs, transfers, synchronization, credentials, and path handling
+  ViewModels/    Browser, configuration, and object property state
+  Views/         Main window and management dialogs
+  Styles/        Shared visual and layout conventions
 tests/S3Viewer.Tests/
 ```
 
-主要依赖：Avalonia 11.3、AWSSDK.S3 3.7、CommunityToolkit.Mvvm、Newtonsoft.Json。
+Main dependencies: Avalonia 11.3, AWSSDK.S3 3.7, CommunityToolkit.Mvvm, and Newtonsoft.Json.
 
-## 当前边界
+## Current Limitations
 
-- 不包含原程序的 CloudFront、IAM 和 Windows 驱动器挂载功能。
-- 不兼容原程序私有的客户端压缩/加密文件格式。
-- 在线行为取决于具体服务商实现的 S3 API、账户权限和区域支持情况。
+- Does not include the original program's CloudFront, IAM, or Windows drive mounting features.
+- Not compatible with the original program's proprietary client-side compression/encryption file format.
+- Online behavior depends on the provider's S3 API implementation, account permissions, and regional support.
