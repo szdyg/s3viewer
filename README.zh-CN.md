@@ -138,3 +138,7 @@ tests/S3Viewer.Tests/
 - 不包含原程序的 CloudFront、IAM 和 Windows 驱动器挂载功能。
 - 不兼容原程序私有的客户端压缩/加密文件格式。
 - 在线行为取决于具体服务商实现的 S3 API、账户权限和区域支持情况。
+
+## 授权
+
+本项目采用 [MIT 许可证](LICENSE) 授权。

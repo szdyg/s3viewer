@@ -138,3 +138,7 @@ Main dependencies: Avalonia 11.3, AWSSDK.S3 3.7, CommunityToolkit.Mvvm, and Newt
 - Does not include the original program's CloudFront, IAM, or Windows drive mounting features.
 - Not compatible with the original program's proprietary client-side compression/encryption file format.
 - Online behavior depends on the provider's S3 API implementation, account permissions, and regional support.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
