@@ -165,6 +165,206 @@ public sealed class BucketConfigurationTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task ObjectAclSaveAcceptsLoadedResponseJson()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetACLAsync(It.IsAny<GetACLRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetACLResponse
+            {
+                HttpStatusCode = System.Net.HttpStatusCode.OK,
+                ContentLength = 42,
+                AccessControlList = new S3AccessControlList
+                {
+                    Owner = new Owner { Id = "owner" },
+                    Grants = [new S3Grant { Grantee = new S3Grantee { CanonicalUser = "owner" }, Permission = S3Permission.FULL_CONTROL }]
+                }
+            });
+        PutACLRequest? sent = null;
+        client.Setup(c => c.PutACLAsync(It.IsAny<PutACLRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<PutACLRequest, CancellationToken>((request, _) => sent = request)
+            .ReturnsAsync(new PutACLResponse());
+        using var service = new S3Service(client.Object);
+
+        var json = await service.GetObjectAclJsonAsync("bucket", "key.txt");
+        await service.PutObjectAclJsonAsync("bucket", "key.txt", json);
+
+        Assert.NotNull(sent);
+        Assert.Equal("key.txt", sent.Key);
+        Assert.Equal(S3Permission.FULL_CONTROL, Assert.Single(sent.AccessControlList.Grants).Permission);
+    }
+
+    [AvaloniaFact]
+    public void BlankOptionalFieldsDoNotCreateEmptyParentObjects()
+    {
+        var lifecycle = new ConfigurationForm(ConfigurationFormFactory.Create("lifecycle"), "{}");
+        var rule = lifecycle.Groups[0].AddItem();
+        rule.Fields.Single(field => field.Schema.Path == "Id").Value = "expire";
+        rule.Fields.Single(field => field.Schema.Path == "Expiration.Days").Value = "30";
+        var savedRule = (JObject)JObject.Parse(lifecycle.BuildRequestJson())["Configuration"]!["Rules"]!.Single();
+        Assert.Null(savedRule["Transitions"]);
+        Assert.Null(savedRule["NoncurrentVersionExpiration"]);
+        Assert.Null(savedRule["AbortIncompleteMultipartUpload"]);
+        Assert.Equal(30, savedRule["Expiration"]!["Days"]!.Value<int>());
+        Assert.IsType<PutLifecycleConfigurationRequest>(S3Service.DeserializeAdvancedRequest("lifecycle", lifecycle.BuildRequestJson()));
+
+        var metrics = new ConfigurationForm(ConfigurationFormFactory.Create("metrics"), "{}");
+        metrics.Fields.Single(field => field.Schema.Path == "MetricsConfiguration.MetricsId").Value = "all";
+        var metricsJson = metrics.BuildRequestJson();
+        Assert.Null(JObject.Parse(metricsJson)["MetricsConfiguration"]!["MetricsFilter"]);
+        Assert.IsType<PutBucketMetricsConfigurationRequest>(S3Service.DeserializeAdvancedRequest("metrics", metricsJson));
+
+        var versioning = new ConfigurationForm(ConfigurationFormFactory.Create("versioning"),
+            """{ "VersioningConfig": { "Status": "Enabled" }, "MfaCodes": {} }""");
+        Assert.Null(JObject.Parse(versioning.BuildRequestJson())["MfaCodes"]);
+
+        var website = new ConfigurationForm(ConfigurationFormFactory.Create("website"), "{}");
+        website.Fields.Single(field => field.Schema.Kind == ConfigurationFieldKind.ObjectBoolean).IsChecked = true;
+        var websiteConfiguration = JObject.Parse(website.BuildRequestJson())["WebsiteConfiguration"]!;
+        Assert.Null(websiteConfiguration["RedirectAllRequestsTo"]);
+        Assert.Equal("index.html", websiteConfiguration["IndexDocumentSuffix"]!.Value<string>());
+    }
+
+    [AvaloniaFact]
+    public void PolicyEditorPreservesNonAwsPrincipals()
+    {
+        var policy = new JObject(
+            new JProperty("Version", "2012-10-17"),
+            new JProperty("Statement", new JArray(new JObject(
+                new JProperty("Effect", "Allow"),
+                new JProperty("Principal", new JObject(
+                    new JProperty("Service", "logging.s3.amazonaws.com"),
+                    new JProperty("AWS", "arn:aws:iam::123456789012:root"))),
+                new JProperty("Action", "s3:PutObject"),
+                new JProperty("Resource", "arn:aws:s3:::example-bucket/*")))));
+        var request = new JObject(new JProperty("Policy", policy.ToString())).ToString();
+        var form = new ConfigurationForm(ConfigurationFormFactory.Create("policy"), request);
+        var principal = form.Groups[0].Items[0].Fields.Single(field => field.Schema.Path == "Principal");
+
+        var unchanged = JObject.Parse(JObject.Parse(form.BuildRequestJson())["Policy"]!.Value<string>()!)["Statement"]!.Single()["Principal"]!;
+        Assert.True(JToken.DeepEquals(policy["Statement"]![0]!["Principal"], unchanged));
+
+        principal.Value = "Service:logging.s3.amazonaws.com\narn:aws:iam::123456789012:root\narn:aws:iam::210987654321:root";
+        var edited = JObject.Parse(JObject.Parse(form.BuildRequestJson())["Policy"]!.Value<string>()!)["Statement"]!.Single()["Principal"]!;
+        Assert.Equal("logging.s3.amazonaws.com", edited["Service"]!.Value<string>());
+        Assert.Equal(["arn:aws:iam::123456789012:root", "arn:aws:iam::210987654321:root"], edited["AWS"]!.Values<string>());
+    }
+
+    [AvaloniaFact]
+    public async Task FailedLoadKeepsSaveDisabled()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetPublicAccessBlockAsync(It.IsAny<GetPublicAccessBlockRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("denied") { StatusCode = System.Net.HttpStatusCode.Forbidden, ErrorCode = "AccessDenied" });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "publicAccessBlock");
+        Assert.False(model.CanSave);
+
+        await model.LoadAsync();
+        await model.SaveAsync();
+
+        Assert.NotEmpty(model.Error);
+        Assert.False(model.CanSave);
+        client.Verify(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectionChangedDuringLoadShowsLatestOperation()
+    {
+        var lifecycle = new TaskCompletionSource<GetLifecycleConfigurationResponse>();
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetLifecycleConfigurationAsync(It.IsAny<GetLifecycleConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(lifecycle.Task);
+        client.Setup(c => c.GetCORSConfigurationAsync(It.IsAny<GetCORSConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetCORSConfigurationResponse
+            {
+                Configuration = new CORSConfiguration { Rules = [new CORSRule { AllowedOrigins = ["*"], AllowedMethods = ["GET"] }] }
+            });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        var cors = model.Operations.Single(operation => operation.Id == "cors");
+
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "lifecycle");
+        var load = model.LoadAsync();
+        model.SelectedOperation = cors;
+        await model.LoadAsync(); // dropped by the busy guard, like the dialog's selection handler
+        lifecycle.SetResult(new GetLifecycleConfigurationResponse { Configuration = new LifecycleConfiguration { Rules = [] } });
+        await load;
+
+        Assert.Same(cors, model.SelectedOperation);
+        Assert.Contains(model.Editor!.Groups[0].Schema.Fields, field => field.Path == "AllowedOrigins");
+        Assert.Equal("*", model.Editor.Groups[0].Items.Single().Fields.Single(field => field.Schema.Path == "AllowedOrigins").Value);
+        Assert.True(model.CanSave);
+    }
+
+    [AvaloniaFact]
+    public async Task UncheckingEnableToggleMarksSaveAsDelete()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetBucketWebsiteAsync(It.IsAny<GetBucketWebsiteRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetBucketWebsiteResponse { WebsiteConfiguration = new WebsiteConfiguration { IndexDocumentSuffix = "index.html" } });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "website");
+        await model.LoadAsync();
+        Assert.False(model.SaveWillDelete);
+
+        model.Editor!.Fields.Single(field => field.Schema.Kind == ConfigurationFieldKind.ObjectBoolean).IsChecked = false;
+
+        Assert.True(model.SaveWillDelete);
+    }
+
+    [AvaloniaFact]
+    public async Task ReadOnlyOperationWithoutConfigurationLoadsEmptyForm()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetBucketPolicyStatusAsync(It.IsAny<GetBucketPolicyStatusRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("none") { StatusCode = System.Net.HttpStatusCode.NotFound, ErrorCode = "NoSuchBucketPolicy" });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "policyStatus");
+
+        await model.LoadAsync();
+
+        Assert.Equal("", model.Error);
+        Assert.False(model.Editor!.Fields.Single().IsChecked);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("eu-west-1", "eu-west-1")]
+    [InlineData("", "us-east-1")]
+    public async Task LocationFormShowsBucketRegion(string location, string expected)
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetBucketLocationAsync(It.IsAny<GetBucketLocationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetBucketLocationResponse { Location = new S3Region(location) });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "location");
+
+        await model.LoadAsync();
+
+        Assert.Equal(expected, model.Editor!.Fields.Single().Value);
+    }
+
+    [AvaloniaFact]
+    public void RemovingItemRenumbersRemainingItems()
+    {
+        var form = new ConfigurationForm(ConfigurationFormFactory.Create("acl"), "{}");
+        var group = form.Groups[0];
+        var first = group.AddItem();
+        group.AddItem();
+        group.AddItem();
+
+        group.RemoveItem(first);
+        var added = group.AddItem();
+
+        Assert.Equal([$"{group.Schema.ItemTitle} 1", $"{group.Schema.ItemTitle} 2", $"{group.Schema.ItemTitle} 3"],
+            group.Items.Select(item => item.Title));
+        Assert.Equal($"{group.Schema.ItemTitle} 3", added.Title);
+    }
+
     private static void Populate(IEnumerable<ConfigurationField> fields)
     {
         foreach (var field in fields)

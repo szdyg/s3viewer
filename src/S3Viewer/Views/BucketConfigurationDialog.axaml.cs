@@ -30,7 +30,12 @@ public sealed partial class BucketConfigurationDialog : Window
     }
 
     private async void Load_Click(object? sender, RoutedEventArgs e) => await ViewModel.LoadAsync();
-    private async void Save_Click(object? sender, RoutedEventArgs e) => await ViewModel.SaveAsync();
+    private async void Save_Click(object? sender, RoutedEventArgs e)
+    {
+        // Unchecking an enable toggle turns Save into a delete; confirm it like the Delete button.
+        if (ViewModel.SaveWillDelete && !await ConfirmDeleteAsync()) return;
+        await ViewModel.SaveAsync();
+    }
 
     private void AddItem_Click(object? sender, RoutedEventArgs e)
     {
@@ -46,13 +51,17 @@ public sealed partial class BucketConfigurationDialog : Window
 
     private async void Delete_Click(object? sender, RoutedEventArgs e)
     {
+        if (ViewModel.SelectedOperation is not null && await ConfirmDeleteAsync()) await ViewModel.DeleteAsync();
+    }
+
+    private async Task<bool> ConfirmDeleteAsync()
+    {
         var operation = ViewModel.SelectedOperation;
-        if (operation is null) return;
-        var result = await new MessageDialog(
+        if (operation is null) return false;
+        return await new MessageDialog(
             Localization.Get("Configuration.DeleteTitle"),
             Localization.Format("Configuration.DeleteMessage", operation.Title, ViewModel.Bucket),
             true, Localization.Get("Configuration.DeleteAction")).ShowDialog<bool>(this);
-        if (result) await ViewModel.DeleteAsync();
     }
 
     private void Close_Click(object? sender, RoutedEventArgs e)

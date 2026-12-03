@@ -106,7 +106,7 @@
   <system:String x:Key="Form.StatementId">Statement ID (Sid)</system:String>
   <system:String x:Key="Form.Effect">Effect</system:String>
   <system:String x:Key="Form.Principal">Principal</system:String>
-  <system:String x:Key="Form.Principal.Hint">Use * for everyone, or enter AWS account/user/role ARNs one per line.</system:String>
+  <system:String x:Key="Form.Principal.Hint">Use * for everyone, or enter AWS account/user/role ARNs one per line. Prefix other principal types, for example Service:logging.s3.amazonaws.com.</system:String>
   <system:String x:Key="Form.Actions">Actions</system:String>
   <system:String x:Key="Form.OnePerLine">Enter one value per line.</system:String>
   <system:String x:Key="Form.Resources">Resources</system:String>

@@ -9,6 +9,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 {
     private readonly S3Service _service;
     private readonly string _bucket;
+    private AdvancedOperationDescriptor? _loadedOperation;
 
     public ObservableCollection<AdvancedOperationDescriptor> Operations { get; } = new(S3Service.GetAdvancedOperations());
 
@@ -18,8 +19,12 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _canSave;
 
     public string Bucket => _bucket;
+
+    /// <summary>True when Save will delete the configuration because its enable toggle is off.</summary>
+    public bool SaveWillDelete => CanSave && SelectedOperation!.CanDelete && Editor!.ShouldDelete;
 
     public BucketConfigurationViewModel(S3Service service, string bucket)
     {
@@ -30,8 +35,17 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     partial void OnSelectedOperationChanged(AdvancedOperationDescriptor? value)
     {
-        if (value is not null) Editor = new ConfigurationForm(ConfigurationFormFactory.Create(value.Id), "{}");
+        // The placeholder form only shows the layout; saving is disabled until a load for this
+        // operation succeeds so defaults can never overwrite the bucket's real configuration.
+        _loadedOperation = null;
+        Editor = value is null ? null : new ConfigurationForm(ConfigurationFormFactory.Create(value.Id), "{}");
+        UpdateCanSave();
     }
+
+    partial void OnIsBusyChanged(bool value) => UpdateCanSave();
+
+    private void UpdateCanSave() =>
+        CanSave = !IsBusy && Editor is not null && SelectedOperation is { CanWrite: true } operation && ReferenceEquals(_loadedOperation, operation);
 
     public async Task LoadAsync()
     {
@@ -41,27 +55,37 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     private async Task LoadCoreAsync()
     {
-        var operation = SelectedOperation!;
-        var document = await _service.LoadAdvancedAsync(operation.Id, _bucket, ConfigurationId);
-        var source = operation.CanWrite ? document.RequestJson : document.CurrentJson;
-        Editor = new ConfigurationForm(ConfigurationFormFactory.Create(operation.Id), source);
-        Status = Localization.Format("Configuration.Loaded", operation.Title);
+        // Selection changes while a load is in flight are dropped by the IsBusy guard, so keep
+        // loading until the result matches the operation that is still selected.
+        while (SelectedOperation is { } operation)
+        {
+            var document = await _service.LoadAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+            if (!ReferenceEquals(SelectedOperation, operation)) continue;
+            var source = operation.CanWrite ? document.RequestJson : document.HasConfiguration ? document.CurrentJson : "{}";
+            Editor = new ConfigurationForm(ConfigurationFormFactory.Create(operation.Id), source);
+            _loadedOperation = operation;
+            UpdateCanSave();
+            Status = Localization.Format("Configuration.Loaded", operation.Title);
+            return;
+        }
     }
 
     public async Task SaveAsync()
     {
-        if (SelectedOperation is null || !SelectedOperation.CanWrite || Editor is null) return;
+        if (!CanSave) return;
+        var operation = SelectedOperation!;
+        var editor = Editor!;
         await RunAsync(async () =>
         {
-            if (Editor.ShouldDelete && SelectedOperation.CanDelete)
+            if (editor.ShouldDelete && operation.CanDelete)
             {
-                await _service.DeleteAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId);
-                Status = Localization.Format("Configuration.Deleted", SelectedOperation.Title);
+                await _service.DeleteAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+                Status = Localization.Format("Configuration.Deleted", operation.Title);
             }
             else
             {
-                await _service.SaveAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId, Editor.BuildRequestJson());
-                Status = Localization.Format("Configuration.Saved", SelectedOperation.Title);
+                await _service.SaveAdvancedAsync(operation.Id, _bucket, ConfigurationId, editor.BuildRequestJson());
+                Status = Localization.Format("Configuration.Saved", operation.Title);
             }
             await LoadCoreAsync();
         });
@@ -69,11 +93,11 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     public async Task DeleteAsync()
     {
-        if (SelectedOperation is null || !SelectedOperation.CanDelete) return;
+        if (SelectedOperation is not { CanDelete: true } operation) return;
         await RunAsync(async () =>
         {
-            await _service.DeleteAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId);
-            Status = Localization.Format("Configuration.Deleted", SelectedOperation.Title);
+            await _service.DeleteAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+            Status = Localization.Format("Configuration.Deleted", operation.Title);
             await LoadCoreAsync();
         });
     }

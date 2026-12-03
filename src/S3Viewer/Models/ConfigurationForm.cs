@@ -32,7 +32,8 @@ public sealed record ConfigurationFieldSchema(
     IReadOnlyList<ConfigurationOption>? Options = null,
     string RequiredWhenPath = "",
     string RequiredWhenValue = "",
-    string PresencePath = "");
+    string PresencePath = "",
+    bool EmptyUsesDefault = false);
 
 public sealed record ConfigurationGroupSchema(
     string Title,
@@ -55,6 +56,8 @@ public sealed partial class ConfigurationField : ObservableObject
     [ObservableProperty] private bool _isChecked;
     [ObservableProperty] private bool _isEnabled = true;
     [ObservableProperty] private ConfigurationOption? _selectedOption;
+    private JToken? _loadedPrincipal;
+    private string? _loadedPrincipalText;
 
     public ConfigurationField(ConfigurationFieldSchema schema)
     {
@@ -98,10 +101,18 @@ public sealed partial class ConfigurationField : ObservableObject
             IsChecked = token?.Value<bool?>() ?? string.Equals(Schema.DefaultValue, "true", StringComparison.OrdinalIgnoreCase);
             return;
         }
+        if (Schema.Kind == ConfigurationFieldKind.Principal)
+        {
+            _loadedPrincipal = token?.DeepClone();
+            Value = PrincipalText(token);
+            _loadedPrincipalText = Value;
+            return;
+        }
+        if (Schema.EmptyUsesDefault && token?.Type == JTokenType.String && string.IsNullOrEmpty(token.Value<string>()))
+            token = null;
         Value = Schema.Kind switch
         {
             ConfigurationFieldKind.TextList => ListText(token),
-            ConfigurationFieldKind.Principal => PrincipalText(token),
             _ => token?.Type == JTokenType.String ? token.Value<string>() ?? Schema.DefaultValue : token?.ToString(Formatting.None) ?? Schema.DefaultValue
         };
     }
@@ -140,7 +151,9 @@ public sealed partial class ConfigurationField : ObservableObject
         {
             ConfigurationFieldKind.Integer => new JValue(int.Parse(values[0], CultureInfo.InvariantCulture)),
             ConfigurationFieldKind.TextList => new JArray(values),
-            ConfigurationFieldKind.Principal => PrincipalValue(values),
+            ConfigurationFieldKind.Principal => _loadedPrincipal is not null && Value == _loadedPrincipalText
+                ? _loadedPrincipal.DeepClone()
+                : PrincipalValue(values),
             _ => new JValue(values[0])
         };
         JsonFormPath.Set(root, Schema.Path, value);
@@ -161,35 +174,57 @@ public sealed partial class ConfigurationField : ObservableObject
         _ => token.Type == JTokenType.String ? token.Value<string>() ?? "" : token.ToString(Formatting.None)
     };
 
+    private static readonly string[] PrincipalTypes = ["AWS", "Service", "Federated", "CanonicalUser"];
+
+    // Principals are shown one per line. AWS principals are bare; other principal types use a
+    // "Type:value" prefix so Service, Federated, and CanonicalUser principals survive a save.
     private static string PrincipalText(JToken? token)
     {
-        if (token is JObject principal)
-            token = principal["AWS"] ?? principal["CanonicalUser"] ?? principal["Service"] ?? principal["Federated"];
-        return ListText(token);
+        if (token is not JObject principal) return ListText(token);
+        if (principal.Properties().All(property => property.Name == "AWS")) return ListText(principal["AWS"]);
+        return string.Join(Environment.NewLine, principal.Properties().SelectMany(property =>
+            ListText(property.Value).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                .Select(value => property.Name == "AWS" ? value : $"{property.Name}:{value}")));
     }
 
     private static JToken PrincipalValue(IReadOnlyList<string> values)
     {
         if (values.Count == 1 && values[0] == "*") return new JValue("*");
-        return new JObject(new JProperty("AWS", values.Count == 1 ? new JValue(values[0]) : new JArray(values)));
+        var principal = new JObject();
+        foreach (var line in values)
+        {
+            var type = PrincipalTypes.FirstOrDefault(candidate => line.StartsWith(candidate + ":", StringComparison.OrdinalIgnoreCase));
+            var value = type is null ? line : line[(type.Length + 1)..].Trim();
+            type ??= "AWS";
+            if (value.Length == 0) continue;
+            principal[type] = principal[type] switch
+            {
+                null => new JValue(value),
+                JArray array => new JArray(array.Append(new JValue(value))),
+                var existing => new JArray(existing, new JValue(value))
+            };
+        }
+        return principal;
     }
 }
 
 public sealed partial class ConfigurationItem : ObservableObject
 {
     [ObservableProperty] private string _title = "";
+    private int _index;
 
     public ConfigurationItem(ConfigurationGroupSchema schema, JObject data, int index)
     {
         Schema = schema;
         Data = data;
+        _index = index;
         Fields = new ObservableCollection<ConfigurationField>(schema.Fields.Select(field => new ConfigurationField(field)));
         foreach (var field in Fields)
         {
             field.Load(data);
-            field.PropertyChanged += (_, _) => UpdateTitle(index);
+            field.PropertyChanged += (_, _) => UpdateTitle();
         }
-        UpdateTitle(index);
+        UpdateTitle();
     }
 
     public ConfigurationGroupSchema Schema { get; }
@@ -201,23 +236,27 @@ public sealed partial class ConfigurationItem : ObservableObject
         foreach (var field in Fields) field.Write(Data);
     }
 
-    private void UpdateTitle(int index)
+    internal void SetIndex(int index)
+    {
+        _index = index;
+        UpdateTitle();
+    }
+
+    private void UpdateTitle()
     {
         var name = Fields.FirstOrDefault(field => field.Schema.Path == Schema.TitleFieldPath)?.Value.Trim();
-        Title = string.IsNullOrWhiteSpace(name) ? $"{Schema.ItemTitle} {index}" : name;
+        Title = string.IsNullOrWhiteSpace(name) ? $"{Schema.ItemTitle} {_index}" : name;
     }
 }
 
 public sealed class ConfigurationGroup
 {
-    private int _nextIndex = 1;
-
     public ConfigurationGroup(ConfigurationGroupSchema schema, JToken root)
     {
         Schema = schema;
         if (root.SelectToken(schema.ItemPath) is JArray array)
         {
-            foreach (var data in array.OfType<JObject>()) Items.Add(new ConfigurationItem(schema, data, _nextIndex++));
+            foreach (var data in array.OfType<JObject>()) Items.Add(new ConfigurationItem(schema, data, Items.Count + 1));
         }
     }
 
@@ -229,12 +268,16 @@ public sealed class ConfigurationGroup
 
     public ConfigurationItem AddItem()
     {
-        var item = new ConfigurationItem(Schema, new JObject(), _nextIndex++);
+        var item = new ConfigurationItem(Schema, new JObject(), Items.Count + 1);
         Items.Add(item);
         return item;
     }
 
-    public void RemoveItem(ConfigurationItem item) => Items.Remove(item);
+    public void RemoveItem(ConfigurationItem item)
+    {
+        if (!Items.Remove(item)) return;
+        for (var index = 0; index < Items.Count; index++) Items[index].SetIndex(index + 1);
+    }
 
     internal void Write(JObject root)
     {
@@ -283,6 +326,8 @@ public sealed class ConfigurationForm
         foreach (var field in Fields.Where(field => field.Schema.Kind == ConfigurationFieldKind.ObjectBoolean)) field.Write(_document);
         foreach (var field in Fields.Where(field => field.Schema.Kind != ConfigurationFieldKind.ObjectBoolean && !IsDisabled(field.Schema.Path))) field.Write(_document);
         foreach (var group in Groups.Where(group => !IsDisabled(group.Schema.ItemPath))) group.Write(_document);
+        // Clearing optional child fields prunes empty parents; re-assert enabled object toggles.
+        foreach (var field in Fields.Where(field => field.Schema.Kind == ConfigurationFieldKind.ObjectBoolean && field.IsChecked)) field.Write(_document);
         if (Schema.EmbeddedPolicy) _request["Policy"] = _document.ToString(Formatting.None);
         return _request.ToString(Formatting.Indented);
     }
@@ -330,10 +375,39 @@ internal static class JsonFormPath
     {
         var segments = Parse(path);
         if (segments.Count == 0) return;
-        SetValue(root, segments, 0, value);
+        if (value is null) Remove(root, segments);
+        else SetValue(root, segments, 0, value);
     }
 
-    private static void SetValue(JContainer container, IReadOnlyList<PathSegment> segments, int offset, JToken? value)
+    // Removes the target without creating missing parents, then prunes parents left empty so
+    // blank optional fields never produce "{}" objects that AWS rejects as malformed.
+    private static void Remove(JObject root, IReadOnlyList<PathSegment> segments)
+    {
+        var chain = new List<JContainer> { root };
+        for (var offset = 0; offset < segments.Count - 1; offset++)
+        {
+            if (Child(chain[^1], segments[offset]) is not JContainer next) return;
+            chain.Add(next);
+        }
+        var leaf = segments[^1];
+        if (leaf.Name is not null) (chain[^1] as JObject)?.Property(leaf.Name)?.Remove();
+        else if (chain[^1] is JArray array && leaf.Index!.Value < array.Count) array.RemoveAt(leaf.Index.Value);
+
+        for (var index = chain.Count - 1; index > 0; index--)
+        {
+            var container = chain[index];
+            if (container.HasValues) break;
+            if (container.Parent is JProperty property) property.Remove();
+            else if (container.Parent is JArray parent && ReferenceEquals(parent.Last, container)) container.Remove();
+            else break;
+        }
+    }
+
+    private static JToken? Child(JContainer container, PathSegment segment) => segment.Name is not null
+        ? (container as JObject)?[segment.Name]
+        : container is JArray array && segment.Index!.Value < array.Count ? array[segment.Index.Value] : null;
+
+    private static void SetValue(JContainer container, IReadOnlyList<PathSegment> segments, int offset, JToken value)
     {
         var segment = segments[offset];
         var last = offset == segments.Count - 1;
@@ -342,8 +416,7 @@ internal static class JsonFormPath
             var obj = (JObject)container;
             if (last)
             {
-                if (value is null) obj.Property(segment.Name)?.Remove();
-                else obj[segment.Name] = value;
+                obj[segment.Name] = value;
                 return;
             }
             var next = obj[segment.Name] as JContainer;
@@ -360,8 +433,7 @@ internal static class JsonFormPath
         while (array.Count <= segment.Index!.Value) array.Add(JValue.CreateNull());
         if (last)
         {
-            if (value is null) array[segment.Index.Value]?.Remove();
-            else array[segment.Index.Value] = value;
+            array[segment.Index.Value] = value;
             return;
         }
         var child = array[segment.Index.Value] as JContainer;

@@ -7,7 +7,7 @@ public static class ConfigurationFormFactory
     public static ConfigurationFormSchema Create(string operation) => operation switch
     {
         "location" => new([
-            F("LocationConstraint", "Form.LocationConstraint", Kind: ConfigurationFieldKind.Multiline)
+            F("Location", "Form.LocationConstraint", DefaultValue: "us-east-1", EmptyUsesDefault: true)
         ], []),
         "acl" => new([
             F("CannedACL", "Form.CannedAcl", "Form.CannedAcl.Hint", ConfigurationFieldKind.Choice,
@@ -230,9 +230,10 @@ public static class ConfigurationFormFactory
         IReadOnlyList<ConfigurationOption>? Options = null,
         string RequiredWhenPath = "",
         string RequiredWhenValue = "",
-        string PresencePath = "") => new(
+        string PresencePath = "",
+        bool EmptyUsesDefault = false) => new(
             path, Localization.Get(label), hint.Length == 0 ? "" : Localization.Get(hint), Kind, Required, DefaultValue,
-            Minimum, Options, RequiredWhenPath, RequiredWhenValue, PresencePath);
+            Minimum, Options, RequiredWhenPath, RequiredWhenValue, PresencePath, EmptyUsesDefault);
 
     private static ConfigurationGroupSchema G(
         string title,

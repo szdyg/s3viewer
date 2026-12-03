@@ -19,6 +19,17 @@ public sealed partial class S3Service
         Converters = { new StringEnumConverter(), new AwsConstantClassConverter(), new AwsFilterPredicateConverter() }
     };
 
+    // Object ACL JSON is a serialized GetACLResponse edited in place, so it carries response-only
+    // members (ResponseMetadata, HttpStatusCode, ...) that PutACLRequest must ignore.
+    private static readonly JsonSerializerSettings ObjectAclJson = new()
+    {
+        Formatting = Formatting.Indented,
+        NullValueHandling = NullValueHandling.Ignore,
+        DefaultValueHandling = DefaultValueHandling.Ignore,
+        MissingMemberHandling = MissingMemberHandling.Ignore,
+        Converters = { new StringEnumConverter(), new AwsConstantClassConverter() }
+    };
+
     private sealed record AdvancedHandler(
         Type RequestType,
         Func<S3Service, string, string, CancellationToken, Task<object?>> Read,
@@ -162,7 +173,8 @@ public sealed partial class S3Service
         var request = BuildRequest(handler.RequestType, response, bucket, configurationId, operation);
         return new AdvancedDocument(
             response is null ? Localization.Get("Advanced.NoConfiguration") : JsonConvert.SerializeObject(response, AdvancedJson),
-            JsonConvert.SerializeObject(request, AdvancedJson));
+            JsonConvert.SerializeObject(request, AdvancedJson),
+            response is not null);
     }
 
     public async Task SaveAdvancedAsync(string operation, string bucket, string configurationId, string requestJson, CancellationToken ct = default)
@@ -197,7 +209,7 @@ public sealed partial class S3Service
 
     public async Task PutObjectAclJsonAsync(string bucket, string key, string json, CancellationToken ct = default)
     {
-        var request = JsonConvert.DeserializeObject<PutACLRequest>(json, AdvancedJson)
+        var request = JsonConvert.DeserializeObject<PutACLRequest>(json, ObjectAclJson)
             ?? throw new ArgumentException(Localization.Get("Validation.JsonAclRequired"), nameof(json));
         request.BucketName = bucket;
         request.Key = key;

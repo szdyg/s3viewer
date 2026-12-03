@@ -79,7 +79,7 @@
           <Button Content="{DynamicResource Configuration.Load}" Click="Load_Click" IsEnabled="{Binding !IsBusy}" MinWidth="92" HorizontalAlignment="Left" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
             <Button Content="{DynamicResource Configuration.Delete}" Classes="danger" Click="Delete_Click" IsVisible="{Binding SelectedOperation.CanDelete}" IsEnabled="{Binding !IsBusy}" />
-            <Button Content="{DynamicResource Configuration.Save}" Classes="primary" Click="Save_Click" IsVisible="{Binding SelectedOperation.CanWrite}" IsEnabled="{Binding !IsBusy}" />
+            <Button Content="{DynamicResource Configuration.Save}" Classes="primary" Click="Save_Click" IsVisible="{Binding SelectedOperation.CanWrite}" IsEnabled="{Binding CanSave}" />
           </StackPanel>
         </Grid>
       </Grid>

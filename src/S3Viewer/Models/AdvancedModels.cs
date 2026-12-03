@@ -10,7 +10,7 @@ public sealed record AdvancedOperationDescriptor(
     bool CanDelete = false,
     bool UsesConfigurationId = false);
 
-public sealed record AdvancedDocument(string CurrentJson, string RequestJson);
+public sealed record AdvancedDocument(string CurrentJson, string RequestJson, bool HasConfiguration = true);
 
 public sealed record MultipartUploadItem(string Key, string UploadId, DateTimeOffset? Initiated, string StorageClass);
 

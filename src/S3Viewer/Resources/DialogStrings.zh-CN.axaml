@@ -106,7 +106,7 @@
   <system:String x:Key="Form.StatementId">语句 ID（Sid）</system:String>
   <system:String x:Key="Form.Effect">效果</system:String>
   <system:String x:Key="Form.Principal">委托人</system:String>
-  <system:String x:Key="Form.Principal.Hint">所有人使用 *；AWS 账户、用户或角色 ARN 每行一个。</system:String>
+  <system:String x:Key="Form.Principal.Hint">所有人使用 *；AWS 账户、用户或角色 ARN 每行一个。其他主体类型需加前缀，例如 Service:logging.s3.amazonaws.com。</system:String>
   <system:String x:Key="Form.Actions">操作</system:String>
   <system:String x:Key="Form.OnePerLine">每行输入一个值。</system:String>
   <system:String x:Key="Form.Resources">资源</system:String>
