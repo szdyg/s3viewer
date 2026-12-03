@@ -115,6 +115,31 @@
     <Setter Property="Width" Value="36" />
     <Setter Property="Padding" Value="8" />
   </Style>
+  <Style Selector="Button.window-control">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="9" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Button.window-control:pointerover">
+    <Setter Property="Background" Value="{StaticResource BrushGray}" />
+    <Setter Property="Foreground" Value="{StaticResource BrushBlack}" />
+  </Style>
+  <Style Selector="Button.window-control:pressed">
+    <Setter Property="Background" Value="#ECEFF5" />
+  </Style>
+  <Style Selector="Button.window-control.close">
+    <Setter Property="Foreground" Value="{StaticResource BrushRed}" />
+  </Style>
+  <Style Selector="Button.window-control.close:pointerover">
+    <Setter Property="Background" Value="{StaticResource BrushBgRed}" />
+    <Setter Property="Foreground" Value="{StaticResource BrushRed}" />
+  </Style>
+  <Style Selector="Button.window-control.close:pressed">
+    <Setter Property="Background" Value="#FBDCE0" />
+  </Style>
   <Style Selector="Button.sidebar">
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />

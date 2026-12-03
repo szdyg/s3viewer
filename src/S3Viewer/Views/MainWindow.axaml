@@ -5,18 +5,24 @@
         xmlns:services="clr-namespace:S3Viewer.Services"
         x:Class="S3Viewer.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="S3 Viewer" Width="1440" Height="900" MinWidth="1080" MinHeight="700"
-        WindowStartupLocation="CenterScreen">
+        Title="S3 Viewer" Icon="/Assets/S3Viewer.ico" Width="1440" Height="900" MinWidth="1080" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1">
   <Window.Resources>
     <ControlTheme x:Key="DataGridCellTextBlockTheme" TargetType="TextBlock">
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="TextAlignment" Value="Left" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </ControlTheme>
+    <StreamGeometry x:Key="IconWindowMaximize">M5 5H19V19H5Z</StreamGeometry>
+    <StreamGeometry x:Key="IconWindowRestore">M9 5H19V15 M5 9H15V19H5Z</StreamGeometry>
+    <StreamGeometry x:Key="IconWindowClose">M6 6L18 18 M18 6L6 18</StreamGeometry>
   </Window.Resources>
   <Grid RowDefinitions="64,*,34">
-    <Border BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="300,*,Auto" Margin="0,0,24,0">
+    <Border x:Name="TitleBar" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1" PointerPressed="TitleBar_PointerPressed">
+      <Grid ColumnDefinitions="300,*,Auto,Auto" Margin="0,0,16,0">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0" Spacing="10">
           <Path Data="M12 2L21 7V17L12 22L3 17V7Z M3 7L12 12L21 7 M12 12V22" Stroke="{StaticResource BrushBlue}" StrokeThickness="2.2" Fill="Transparent" Width="30" Height="30" Stretch="Uniform" />
           <TextBlock VerticalAlignment="Center" FontSize="23" FontWeight="Bold"><Run Text="S3" Foreground="{StaticResource BrushBlack}" /><Run Text="Viewer" Foreground="{StaticResource BrushLightText}" /></TextBlock>
@@ -33,6 +39,20 @@
           <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource BrushBlue}">
             <TextBlock Text="S3" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
           </Border>
+        </StackPanel>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="16,0,0,0">
+          <Button x:Name="MinimizeWindowButton" Classes="window-control" ToolTip.Tip="{DynamicResource Main.MinimizeWindow}" Click="MinimizeWindow_Click">
+            <Line StartPoint="2,8.5" EndPoint="15,8.5" Width="17" Height="17" Stretch="None" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" />
+          </Button>
+          <Button x:Name="MaximizeWindowButton" Classes="window-control" ToolTip.Tip="{DynamicResource Main.MaximizeWindow}" Click="MaximizeWindow_Click">
+            <Path Classes="icon" Data="{StaticResource IconWindowMaximize}" />
+          </Button>
+          <Button x:Name="RestoreWindowButton" Classes="window-control" ToolTip.Tip="{DynamicResource Main.RestoreWindow}" Click="MaximizeWindow_Click" IsVisible="False">
+            <Path Classes="icon" Data="{StaticResource IconWindowRestore}" />
+          </Button>
+          <Button x:Name="CloseWindowButton" Classes="window-control close" ToolTip.Tip="{DynamicResource Main.CloseWindow}" Click="CloseWindow_Click">
+            <Path Classes="icon" Data="{StaticResource IconWindowClose}" />
+          </Button>
         </StackPanel>
       </Grid>
     </Border>

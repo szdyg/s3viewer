@@ -2,6 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=System.Runtime">
   <system:String x:Key="Language.Label">Language</system:String>
+  <system:String x:Key="Main.MinimizeWindow">Minimize</system:String>
+  <system:String x:Key="Main.MaximizeWindow">Maximize</system:String>
+  <system:String x:Key="Main.RestoreWindow">Restore</system:String>
+  <system:String x:Key="Main.CloseWindow">Close</system:String>
   <system:String x:Key="Common.Cancel">Cancel</system:String>
   <system:String x:Key="Main.FilterCurrentView">Filter current view…</system:String>
   <system:String x:Key="Main.Servers">SERVERS</system:String>

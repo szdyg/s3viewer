@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using S3Viewer.Models;
 using S3Viewer.Services;
 using S3Viewer.ViewModels;
@@ -19,9 +21,46 @@ public sealed partial class MainWindow : Window
         AvaloniaXamlLoader.Load(this);
         Loaded += MainWindow_Loaded;
         Closed += (_, _) => ViewModel.Dispose();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty) UpdateWindowState();
+        };
+        UpdateWindowState();
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext!;
+
+    private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsTitleBarInteraction(e.Source)) return;
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            e.Handled = true;
+            return;
+        }
+        if (WindowState != WindowState.Maximized) BeginMoveDrag(e);
+    }
+
+    private static bool IsTitleBarInteraction(object? source) =>
+        source is Visual visual && visual.GetSelfAndVisualAncestors()
+            .Any(ancestor => ancestor is Button or TextBox or ComboBox);
+
+    private void MinimizeWindow_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeWindow_Click(object? sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void CloseWindow_Click(object? sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void UpdateWindowState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        this.FindControl<Button>("MaximizeWindowButton")!.IsVisible = !maximized;
+        this.FindControl<Button>("RestoreWindowButton")!.IsVisible = maximized;
+    }
 
     private async void MainWindow_Loaded(object? sender, RoutedEventArgs e)
     {

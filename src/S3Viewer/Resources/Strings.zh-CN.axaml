@@ -2,6 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=System.Runtime">
   <system:String x:Key="Language.Label">语言</system:String>
+  <system:String x:Key="Main.MinimizeWindow">最小化</system:String>
+  <system:String x:Key="Main.MaximizeWindow">最大化</system:String>
+  <system:String x:Key="Main.RestoreWindow">还原</system:String>
+  <system:String x:Key="Main.CloseWindow">关闭</system:String>
   <system:String x:Key="Common.Cancel">取消</system:String>
   <system:String x:Key="Main.FilterCurrentView">筛选当前视图…</system:String>
   <system:String x:Key="Main.Servers">服务器</system:String>
