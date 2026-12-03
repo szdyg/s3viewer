@@ -16,7 +16,7 @@ public sealed class S3ClientFactory : IS3ClientFactory
     {
         if (string.IsNullOrWhiteSpace(profile.AccessKeyId)) throw new ArgumentException(Localization.Get("Validation.AccessKeyRequired"), nameof(profile));
         if (string.IsNullOrWhiteSpace(profile.SecretAccessKey)) throw new ArgumentException(Localization.Get("Validation.SecretKeyRequired"), nameof(profile));
-        if (string.IsNullOrWhiteSpace(profile.Region)) throw new ArgumentException(Localization.Get("Validation.RegionRequired"), nameof(profile));
+        var region = profile.Region.Trim();
 
         AWSCredentials credentials = string.IsNullOrWhiteSpace(profile.SessionToken)
             ? new BasicAWSCredentials(profile.AccessKeyId, profile.SecretAccessKey)
@@ -24,7 +24,8 @@ public sealed class S3ClientFactory : IS3ClientFactory
 
         var config = new AmazonS3Config
         {
-            RegionEndpoint = RegionEndpoint.GetBySystemName(profile.Region),
+            RegionEndpoint = region.Length == 0 ? null : RegionEndpoint.GetBySystemName(region),
+            AuthenticationRegion = region,
             ForcePathStyle = profile.UsePathStyle,
             UseHttp = profile.UseHttp,
             UseDualstackEndpoint = profile.UseDualStack,
@@ -33,13 +34,7 @@ public sealed class S3ClientFactory : IS3ClientFactory
             Timeout = TimeSpan.FromSeconds(100),
             SignatureVersion = profile.SignatureVersion
         };
-        if (profile.IsCustomEndpoint)
-        {
-            // Setting ServiceURL clears RegionEndpoint, after which the SDK infers the signing
-            // region from the host (usually us-east-1). Keep signing with the configured region.
-            config.ServiceURL = profile.Endpoint.Trim();
-            config.AuthenticationRegion = profile.Region.Trim();
-        }
+        if (profile.IsCustomEndpoint) config.ServiceURL = profile.Endpoint.Trim();
         return new AmazonS3Client(credentials, config);
     }
 }

@@ -37,6 +37,20 @@ public sealed class MainViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task BlankRegionConnectionKeepsRegionLabelEmpty()
+    {
+        var factory = new Mock<IS3ClientFactory>();
+        factory.Setup(f => f.Create(It.IsAny<ConnectionProfile>())).Returns(BucketClient("bucket").Object);
+        var model = CreateModel(factory.Object);
+        model.Profiles.Add(new ConnectionProfile { Name = "compatible", Region = "" });
+        model.SelectedProfile = model.Profiles[0];
+
+        await model.ConnectAsync();
+
+        Assert.Equal("", model.RegionLabel);
+    }
+
+    [AvaloniaFact]
     public async Task DeletingSelectedButUnconnectedProfileKeepsLiveConnection()
     {
         var client = BucketClient("bucket");

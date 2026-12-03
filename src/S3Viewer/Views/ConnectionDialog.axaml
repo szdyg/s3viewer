@@ -9,8 +9,7 @@
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="12">
         <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.ConnectionName}" /><TextBox x:Name="NameText" Grid.Column="1" /></Grid>
-        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.Provider}" /><ComboBox x:Name="ProviderCombo" Grid.Column="1" HorizontalAlignment="Stretch"><ComboBoxItem Content="Amazon S3" /><ComboBoxItem Content="Cloudflare R2" /><ComboBoxItem Content="MinIO" /><ComboBoxItem Content="Backblaze B2" /><ComboBoxItem Content="Wasabi" /><ComboBoxItem Tag="S3 compatible" Content="{DynamicResource Dialog.S3Compatible}" /></ComboBox></Grid>
-        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.Region}" /><TextBox x:Name="RegionText" Grid.Column="1" /></Grid>
+        <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.Region}" /><TextBox x:Name="RegionText" Grid.Column="1" Watermark="{DynamicResource Dialog.Optional}" /></Grid>
         <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.CustomEndpoint}" /><TextBox x:Name="EndpointText" Grid.Column="1" Watermark="{DynamicResource Dialog.EndpointWatermark}" /></Grid>
         <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.AccessKeyId}" /><TextBox x:Name="AccessKeyText" Grid.Column="1" /></Grid>
         <Grid ColumnDefinitions="160,*" Height="36"><TextBlock Classes="form-label" Text="{DynamicResource Dialog.SecretAccessKey}" /><TextBox x:Name="SecretKeyText" Grid.Column="1" PasswordChar="•" /></Grid>

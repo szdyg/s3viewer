@@ -41,7 +41,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _hasNextPage;
     [ObservableProperty] private string _bucketFilter = "";
     [ObservableProperty] private string _objectFilter = "";
-    [ObservableProperty] private string _providerLabel = Localization.Get("Status.NoConnection");
+    [ObservableProperty] private string _regionLabel = Localization.Get("Status.NoConnection");
     [ObservableProperty] private int _selectedCount;
 
     public IReadOnlyList<LanguageOption> Languages => Localization.Languages;
@@ -195,7 +195,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ReplaceService(service, profile);
                 service = null;
                 ResetNavigation();
-                ProviderLabel = $"{profile.Provider} · {profile.Region}";
+                RegionLabel = profile.Region;
                 ApplyBuckets(buckets);
                 Status = Localization.Format("Status.Connected", profile.Name);
             }
@@ -473,7 +473,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void RefreshLocalizedText()
     {
         if (IsBucketView) PageTitle = Localization.Get("Main.Buckets");
-        if (_connectedProfile is null) ProviderLabel = Localization.Get("Status.NoConnection");
+        if (_connectedProfile is null) RegionLabel = Localization.Get("Status.NoConnection");
         OnPropertyChanged(nameof(LocationText));
         OnPropertyChanged(nameof(ResultSummary));
         OnPropertyChanged(nameof(SelectedCountText));
@@ -715,7 +715,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Buckets.Clear();
         IsBucketView = true;
         PageTitle = Localization.Get("Main.Buckets");
-        ProviderLabel = Localization.Get("Status.NoConnection");
+        RegionLabel = Localization.Get("Status.NoConnection");
         Status = Localization.Get("Status.AddConnection");
         NotifyNavigation();
     }

@@ -1,6 +1,6 @@
 # S3 Viewer
 
-基于 **C# / Avalonia** 的 Windows 桌面 S3 管理客户端。功能以 `s3browser-ui.exe` 的 S3 管理面为参考重新实现，界面风格参考 [maydotinc/s3-viewer](https://github.com/maydotinc/s3-viewer)。
+基于 **C# / Avalonia** 的跨平台桌面 S3 管理客户端，支持 Windows、macOS 和 Linux。功能以 `s3browser-ui.exe` 的 S3 管理面为参考重新实现，界面风格参考 [maydotinc/s3-viewer](https://github.com/maydotinc/s3-viewer)。
 
 支持 AWS S3、Cloudflare R2、MinIO、Backblaze B2、Wasabi 以及其他 S3 兼容端点。
 
@@ -11,7 +11,7 @@
 - 保存、编辑、删除和测试连接。
 - 支持 Access Key、Secret Access Key、Session Token。
 - 支持自定义 Region、Endpoint、Signature V2/V4、Path-style、HTTP/HTTPS、双栈和 Transfer Acceleration。
-- Secret Access Key 和 Session Token 使用当前 Windows 用户的 **DPAPI** 加密保存。
+- Secret Access Key 和 Session Token 使用当前系统账户的安全存储：Windows **DPAPI**、macOS **Keychain**、Linux **Secret Service/libsecret**。
 
 ### 桶与对象
 
@@ -37,11 +37,12 @@
 
 ## 环境要求
 
-- Windows 10/11。
+- Windows 10/11、macOS 或 Linux。
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)。
+- Linux 需要安装 `secret-tool`（通常来自 `libsecret-tools` 包）并运行 Secret Service。
 - 一个可访问的 S3 或 S3 兼容服务账户。
 
-项目当前目标框架为 `net10.0-windows`，因为凭证保护依赖 Windows DPAPI。
+应用与测试项目均面向 `net10.0`，凭证保护按平台使用系统安全存储。
 
 ## 构建与运行
 
@@ -54,7 +55,7 @@ dotnet run --project src/S3Viewer
 也可以直接运行构建产物：
 
 ```text
-src/S3Viewer/bin/Debug/net10.0-windows/S3Viewer.exe
+src/S3Viewer/bin/Debug/net10.0/
 ```
 
 ## 测试
@@ -66,7 +67,7 @@ dotnet test tests/S3Viewer.Tests/S3Viewer.Tests.csproj
 测试覆盖：
 
 - S3 Key、空前缀和本地下载路径安全。
-- DPAPI 凭证加密与解密回读。
+- 系统安全存储边界、凭证加密与解密回读。
 - 对象分页、版本化配置和 AWS 常量 JSON 转换。
 - 元数据条件更新与 ACL 保留。
 - Avalonia XAML 加载、工具栏和表单控件边界对齐。
@@ -76,7 +77,7 @@ dotnet test tests/S3Viewer.Tests/S3Viewer.Tests.csproj
 ## 使用说明
 
 1. 选择 **Add connection**。
-2. 填写连接名称、Provider、Region、Access Key 和 Secret Access Key。
+2. 填写连接名称、Region（可留空）、Access Key 和 Secret Access Key。
 3. 使用兼容服务时填写完整 Endpoint，例如 `https://s3.example.com`，并按服务要求选择 Path-style。
 4. 选择 **Test connection**，成功后保存并连接。
 5. 双击桶进入对象列表；双击文件夹进入下一级，双击文件打开属性。
@@ -108,13 +109,13 @@ JSON 使用 AWSSDK.S3 请求模型的属性名。保存前会强制绑定当前�
 
 ## 本地数据
 
-连接配置默认保存在：
+连接配置默认保存在系统本地应用数据目录的 `S3Viewer/connections.json`：
 
-```text
-%LOCALAPPDATA%\S3Viewer\connections.json
-```
+- Windows：`%LOCALAPPDATA%\S3Viewer\connections.json`
+- macOS：`~/Library/Application Support/S3Viewer/connections.json`
+- Linux：`$XDG_DATA_HOME/S3Viewer/connections.json` 或 `~/.local/share/S3Viewer/connections.json`
 
-文件中的 Secret Access Key 和 Session Token 均为 DPAPI 密文，只能由同一 Windows 用户解密。临时打开的文件写入系统临时目录下的 `S3Viewer` 子目录。
+Windows 文件中的 Secret Access Key 和 Session Token 为 DPAPI 密文；macOS 和 Linux 文件仅保存 Keychain 或 Secret Service 条目引用，密钥本身保存在系统密钥库中。临时打开的文件写入系统临时目录下的 `S3Viewer` 子目录。
 
 ## 项目结构
 

@@ -17,8 +17,6 @@
   <system:String x:Key="Dialog.ConnectStorage">连接 S3 存储</system:String>
   <system:String x:Key="Dialog.ConnectionDescription">支持 AWS S3、Cloudflare R2、MinIO、Backblaze B2、Wasabi 或其他兼容端点。</system:String>
   <system:String x:Key="Dialog.ConnectionName">连接名称</system:String>
-  <system:String x:Key="Dialog.Provider">提供商</system:String>
-  <system:String x:Key="Dialog.S3Compatible">S3 兼容</system:String>
   <system:String x:Key="Dialog.Region">区域</system:String>
   <system:String x:Key="Dialog.CustomEndpoint">自定义端点</system:String>
   <system:String x:Key="Dialog.EndpointWatermark">https://s3.example.com（可选）</system:String>
@@ -33,7 +31,7 @@
   <system:String x:Key="Dialog.Acceleration">使用传输加速</system:String>
   <system:String x:Key="Dialog.SignatureVersion">签名版本</system:String>
   <system:String x:Key="Dialog.MaximumRetries">最大重试次数</system:String>
-  <system:String x:Key="Dialog.SecretEncryptionNote">秘密密钥使用 Windows DPAPI 为当前用户加密，绝不会包含在导出内容或日志中。</system:String>
+  <system:String x:Key="Dialog.SecretEncryptionNote">秘密密钥使用操作系统安全存储：Windows DPAPI、macOS 钥匙串或 Linux Secret Service，绝不会包含在导出内容或日志中。</system:String>
   <system:String x:Key="Dialog.TestConnection">测试连接</system:String>
   <system:String x:Key="Dialog.SaveConnection">保存连接</system:String>
   <system:String x:Key="Dialog.TestingConnection">正在测试连接…</system:String>
@@ -180,7 +178,7 @@
   <system:String x:Key="Model.Current">当前版本</system:String>
   <system:String x:Key="Model.Queued">排队中</system:String>
 
-  <system:String x:Key="Validation.ConnectionFieldsRequired">名称、区域、访问密钥和秘密密钥均为必填项。</system:String>
+  <system:String x:Key="Validation.ConnectionFieldsRequired">名称、访问密钥和秘密密钥均为必填项。</system:String>
   <system:String x:Key="Validation.CustomEndpointAbsolute">自定义端点必须是包含 http:// 或 https:// 的绝对 URL。</system:String>
   <system:String x:Key="Validation.RetainUntilUtc">保留截止时间必须是有效的 UTC 日期和时间。</system:String>
   <system:String x:Key="Validation.PairFormat">应为 key=value 格式，实际为“{0}”。</system:String>
@@ -194,7 +192,6 @@
   <system:String x:Key="Validation.ConfigurationIdRequired">需要配置 ID。</system:String>
   <system:String x:Key="Validation.AccessKeyRequired">需要访问密钥 ID。</system:String>
   <system:String x:Key="Validation.SecretKeyRequired">需要秘密访问密钥。</system:String>
-  <system:String x:Key="Validation.RegionRequired">需要区域。</system:String>
   <system:String x:Key="Validation.NameRequired">需要名称。</system:String>
   <system:String x:Key="Validation.KeyOutsidePrefix">键“{0}”不在源前缀“{1}”内。</system:String>
   <system:String x:Key="Validation.LocalDirectoryRequired">需要本地目录。</system:String>

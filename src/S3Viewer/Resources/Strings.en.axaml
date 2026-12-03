@@ -67,7 +67,7 @@
   <system:String x:Key="Status.OperationFailed">The operation failed.</system:String>
   <system:String x:Key="Status.ConnectFirst">Connect to an S3 account first.</system:String>
   <system:String x:Key="Status.SelectFile">Select a file to generate a URL.</system:String>
-  <system:String x:Key="Status.CredentialsUnavailable">Saved secrets for {0} could not be decrypted for this Windows account. Edit the connection to re-enter them.</system:String>
+  <system:String x:Key="Status.CredentialsUnavailable">Saved secrets for {0} are unavailable for this operating system account. Edit the connection to re-enter them.</system:String>
 
   <system:String x:Key="Transfer.UploadFiles">Upload {0} files</system:String>
   <system:String x:Key="Transfer.UploadFolder">Upload {0}</system:String>

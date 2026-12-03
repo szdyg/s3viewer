@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-S3 Viewer is a Windows desktop client for AWS S3 and S3-compatible services, built with C#, Avalonia, and AWSSDK.S3. It manages connections, buckets, objects, transfers, synchronization, object metadata/versions/locks, and advanced bucket configuration. Secrets are protected with current-user Windows DPAPI.
+S3 Viewer is a cross-platform desktop client for AWS S3 and S3-compatible services, built with C#, Avalonia, and AWSSDK.S3. It manages connections, buckets, objects, transfers, synchronization, object metadata/versions/locks, and advanced bucket configuration. Secrets use DPAPI on Windows, Keychain on macOS, and Secret Service on Linux.
 
-The application targets `net10.0-windows`; it is not a cross-platform or web project.
+The application targets `net10.0` and supports Windows, macOS, and Linux desktops; it is not a web project.
 
 ## Architecture & Data Flow
 
@@ -12,7 +12,7 @@ The application targets `net10.0-windows`; it is not a cross-platform or web pro
 - XAML views bind to observable view models. View code-behind handles Avalonia events, file pickers, drag/drop, and dialogs; S3 operations belong in view models/services, not XAML handlers.
 - `MainViewModel` owns connection, navigation, filtering, selection, and transfer state. It creates one `S3Service` per selected profile and disposes the previous service when reconnecting.
 - `S3Service` wraps `IAmazonS3`, maps AWS responses into models, and implements object operations. `S3Service.Advanced.cs` is the other half of the same partial class and dispatches JSON-based bucket configuration through `OperationList` and `Handlers`.
-- `ProfileStore` asynchronously loads/saves `%LOCALAPPDATA%\S3Viewer\connections.json`. Plaintext secrets remain `[JsonIgnore]`; persisted secrets and session tokens use DPAPI. Writes are serialized with `SemaphoreSlim` and use a temporary-file replacement.
+- `ProfileStore` asynchronously loads/saves `connections.json` under the operating system's local application-data directory. Plaintext secrets remain `[JsonIgnore]`; `SecretProtector` uses DPAPI on Windows and native keychain references on macOS/Linux. Writes are serialized with `SemaphoreSlim` and use a temporary-file replacement.
 - Transfers run as background tasks with per-item `CancellationTokenSource` and `IProgress<TransferProgress>`. UI refreshes are marshaled through `Dispatcher.UIThread`.
 
 ## Key Directories
@@ -67,14 +67,14 @@ There is no repository-specific lint, formatter, coverage, or CI command. Do not
 | `src/S3Viewer/ViewModels/MainViewModel.cs` | Main navigation, connection, filtering, and transfer state machine |
 | `src/S3Viewer/Services/S3Service.cs` | Core S3 behavior, transfers, synchronization, and safety invariants |
 | `src/S3Viewer/Services/S3Service.Advanced.cs` | Advanced bucket-operation registry, JSON conversion, and request identity binding |
-| `src/S3Viewer/Services/ProfileStore.cs` | DPAPI credential persistence and serialized file writes |
+| `src/S3Viewer/Services/ProfileStore.cs` | Cross-platform credential persistence and serialized file writes |
 | `src/S3Viewer/Services/S3Path.cs` | Prefix normalization, key rewriting, and local traversal protection |
 | `src/S3Viewer/Views/MainWindow.axaml` | Primary layout, bindings, and named controls used by UI tests |
 | `src/S3Viewer/S3Viewer.csproj` | Target framework, package versions, compiled-binding default, and warning policy |
 
 ## Runtime/Tooling Preferences
 
-- Required: Windows 10/11 and .NET 10 SDK. `net10.0-windows` and DPAPI are intentional constraints, including for the test project.
+- Required: Windows 10/11, macOS, or Linux and the .NET 10 SDK. Both projects target `net10.0`; macOS uses the built-in `security` tool and Linux requires `secret-tool` with an available Secret Service.
 - Use `dotnet` CLI or a Visual Studio version supporting .NET 10; `S3Viewer.sln` contains both application and test projects.
 - Major libraries: Avalonia 11.3, AWSSDK.S3 3.7, CommunityToolkit.Mvvm 8.4, Newtonsoft.Json, and System.Security.Cryptography.ProtectedData. Update versions in `src/S3Viewer/S3Viewer.csproj`, not generated `obj/project.assets.json`.
 - Online S3 behavior requires user-supplied credentials and a compatible endpoint. Never commit credentials or plaintext `connections.json`; local files under `bin/`, `obj/`, `.vs/`, and test artifacts are ignored.

@@ -36,9 +36,9 @@ public sealed class MainWindowTests
         var store = new ProfileStore(Path.Combine(directory, "connections.json"));
         var model = new MainViewModel(store, new S3ClientFactory(),
             new AppSettingsStore(Path.Combine(directory, "settings.json")));
-        model.Profiles.Add(new Models.ConnectionProfile { Name = "Production S3", Provider = "Amazon S3", Region = "us-east-1" });
+        model.Profiles.Add(new Models.ConnectionProfile { Name = "Production S3", Region = "us-east-1" });
         model.SelectedProfile = model.Profiles[0];
-        model.ProviderLabel = "Amazon S3 · us-east-1";
+        model.RegionLabel = "us-east-1";
         model.Buckets.Add(new Models.BucketItem("application-assets", DateTimeOffset.Now.AddDays(-120)));
         model.Buckets.Add(new Models.BucketItem("audit-archive", DateTimeOffset.Now.AddDays(-40)));
         model.Buckets.Add(new Models.BucketItem("public-site", DateTimeOffset.Now.AddDays(-8)));

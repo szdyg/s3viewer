@@ -43,20 +43,45 @@ public sealed class LayoutAlignmentTests
         Dispatcher.UIThread.RunJobs();
 
         var name = Required<TextBox>(window, "NameText");
-        var provider = Required<ComboBox>(window, "ProviderCombo");
         var region = Required<TextBox>(window, "RegionText");
         var endpoint = Required<TextBox>(window, "EndpointText");
         var save = Required<Button>(window, "SaveButton");
         var cancel = Required<Button>(window, "CancelButton");
         var test = Required<Button>(window, "TestConnectionButton");
-        Assert.Equal(Left(window, name), Left(window, provider), 0.5);
+        Assert.Null(window.FindControl<ComboBox>("ProviderCombo"));
+        Assert.Equal("", region.Text);
         Assert.Equal(Left(window, name), Left(window, region), 0.5);
         Assert.Equal(Left(window, name), Left(window, endpoint), 0.5);
-        Assert.Equal(name.Bounds.Height, provider.Bounds.Height, 0.5);
         Assert.Equal(name.Bounds.Height, region.Bounds.Height, 0.5);
         Assert.Equal(Top(window, save), Top(window, cancel), 0.5);
         Assert.Equal(Top(window, save), Top(window, test), 0.5);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ConnectionDialogAllowsBlankRegion()
+    {
+        var owner = new Window();
+        owner.Show();
+        var dialog = new ConnectionDialog();
+        var result = dialog.ShowDialog<bool>(owner);
+        try
+        {
+            dialog.FindControl<TextBox>("RegionText")!.Text = " ";
+            dialog.FindControl<TextBox>("AccessKeyText")!.Text = "id";
+            dialog.FindControl<TextBox>("SecretKeyText")!.Text = "secret";
+            dialog.FindControl<Button>("SaveButton")!.RaiseEvent(
+                new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+            Assert.True(result.IsCompleted);
+            Assert.True(await result);
+            Assert.Equal("", dialog.Profile.Region);
+        }
+        finally
+        {
+            if (dialog.IsVisible) dialog.Close();
+            owner.Close();
+        }
     }
 
     [AvaloniaFact]

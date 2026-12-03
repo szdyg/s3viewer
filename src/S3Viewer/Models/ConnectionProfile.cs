@@ -6,8 +6,7 @@ public sealed class ConnectionProfile
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "New connection";
-    public string Provider { get; set; } = "Amazon S3";
-    public string Region { get; set; } = "us-east-1";
+    public string Region { get; set; } = "";
     public string Endpoint { get; set; } = "";
     public string AccessKeyId { get; set; } = "";
     [JsonIgnore]
@@ -29,7 +28,7 @@ public sealed class ConnectionProfile
 
     /// <summary>
     /// Set when the stored secret could not be decrypted (for example, the file came from another
-    /// Windows account). The encrypted values are kept on save until the user re-enters them.
+    /// operating system account). The protected values are kept on save until the user re-enters them.
     /// </summary>
     [JsonIgnore]
     public bool CredentialsUnavailable { get; set; }

@@ -18,7 +18,6 @@ public sealed partial class ConnectionDialog : Window
         Profile = existing?.Clone() ?? new ConnectionProfile { Name = Localization.Get("Model.NewConnection") };
         if (existing is not null) Title = Localization.Get("Dialog.EditConnection");
         this.FindControl<TextBox>("NameText")!.Text = Profile.Name;
-        SelectCombo("ProviderCombo", Profile.Provider);
         this.FindControl<TextBox>("RegionText")!.Text = Profile.Region;
         this.FindControl<TextBox>("EndpointText")!.Text = Profile.Endpoint;
         this.FindControl<TextBox>("AccessKeyText")!.Text = Profile.AccessKeyId;
@@ -35,7 +34,6 @@ public sealed partial class ConnectionDialog : Window
     private ConnectionProfile ReadProfile()
     {
         Profile.Name = Text("NameText");
-        Profile.Provider = ComboText("ProviderCombo");
         Profile.Region = Text("RegionText");
         Profile.Endpoint = Text("EndpointText");
         Profile.AccessKeyId = Text("AccessKeyText");
@@ -48,7 +46,7 @@ public sealed partial class ConnectionDialog : Window
         Profile.UseAcceleration = this.FindControl<CheckBox>("AccelerationCheck")!.IsChecked == true;
         Profile.SignatureVersion = ComboText("SignatureCombo");
         Profile.MaxRetries = (int)(this.FindControl<NumericUpDown>("RetriesNumber")!.Value ?? 3);
-        if (string.IsNullOrWhiteSpace(Profile.Name) || string.IsNullOrWhiteSpace(Profile.Region) ||
+        if (string.IsNullOrWhiteSpace(Profile.Name) ||
             string.IsNullOrWhiteSpace(Profile.AccessKeyId) || string.IsNullOrWhiteSpace(Profile.SecretAccessKey))
             throw new ArgumentException(Localization.Get("Validation.ConnectionFieldsRequired"));
         if (Profile.IsCustomEndpoint && !Uri.TryCreate(Profile.Endpoint, UriKind.Absolute, out _))

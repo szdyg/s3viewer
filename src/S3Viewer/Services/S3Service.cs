@@ -53,7 +53,8 @@ public sealed partial class S3Service : IDisposable
     {
         ValidateBucketName(name);
         var request = new PutBucketRequest { BucketName = name, UseClientRegion = true };
-        if (!customEndpoint && !region.Equals("us-east-1", StringComparison.OrdinalIgnoreCase))
+        if (!customEndpoint && !string.IsNullOrWhiteSpace(region) &&
+            !region.Equals("us-east-1", StringComparison.OrdinalIgnoreCase))
             request.PutBucketConfiguration = new PutBucketConfiguration { LocationConstraint = region };
         await _client.PutBucketAsync(request, ct);
     }

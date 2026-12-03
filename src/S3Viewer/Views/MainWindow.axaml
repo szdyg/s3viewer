@@ -29,7 +29,7 @@
           <ComboBox x:Name="LanguageSelector" Width="130" ToolTip.Tip="{DynamicResource Language.Label}" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=OneWay}" IsEnabled="{Binding IsLanguageReady}" SelectionChanged="Language_Changed">
             <ComboBox.ItemTemplate><DataTemplate DataType="services:LanguageOption"><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
           </ComboBox>
-          <TextBlock Text="{Binding ProviderLabel}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding RegionLabel}" VerticalAlignment="Center" />
           <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource BrushBlue}">
             <TextBlock Text="S3" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
           </Border>
@@ -43,10 +43,7 @@
           <TextBlock Text="{DynamicResource Main.Servers}" Classes="section" Margin="8,4,8,10" />
           <Border Grid.Row="1" Classes="card" Padding="12">
             <Grid ColumnDefinitions="*,40" VerticalAlignment="Center">
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="{Binding SelectedProfile.Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding SelectedProfile.Provider}" Classes="meta" Margin="0,3,0,0" />
-              </StackPanel>
+              <TextBlock Text="{Binding SelectedProfile.Name}" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" TextTrimming="CharacterEllipsis" />
               <Button Grid.Column="1" Classes="ghost icon" HorizontalAlignment="Right" ToolTip.Tip="{DynamicResource Main.EditConnection}" Click="EditConnection_Click">
                 <Path Classes="icon" Data="{StaticResource IconSettings}" />
               </Button>

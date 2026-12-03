@@ -281,6 +281,43 @@ public sealed class S3ServiceRegressionTests
     }
 
     [Fact]
+    public void BlankRegionRemainsEmptyInClientConfiguration()
+    {
+        var profile = new ConnectionProfile
+        {
+            AccessKeyId = "id",
+            SecretAccessKey = "secret",
+            Region = "",
+            Endpoint = "http://localhost:9000"
+        };
+
+        using var client = (AmazonS3Client)new S3ClientFactory().Create(profile);
+
+        Assert.Null(client.Config.RegionEndpoint);
+        Assert.Equal("", client.Config.AuthenticationRegion);
+        Assert.Equal(new Uri(profile.Endpoint), new Uri(client.Config.ServiceURL));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task CreateBucketWithBlankRegionOmitsLocationConstraint(string region)
+    {
+        var client = new Mock<IAmazonS3>();
+        PutBucketRequest? captured = null;
+        client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<PutBucketRequest, CancellationToken>((request, _) => captured = request)
+            .ReturnsAsync(new PutBucketResponse());
+        using var service = new S3Service(client.Object);
+
+        await service.CreateBucketAsync("valid-bucket", region, false);
+
+        Assert.NotNull(captured);
+        Assert.True(captured.UseClientRegion);
+        Assert.Null(captured.PutBucketConfiguration);
+    }
+
+    [Fact]
     public void CustomEndpointSignsWithConfiguredRegionAndPresignsWithItsScheme()
     {
         var profile = new ConnectionProfile

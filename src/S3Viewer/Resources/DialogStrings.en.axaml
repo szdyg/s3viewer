@@ -17,8 +17,6 @@
   <system:String x:Key="Dialog.ConnectStorage">Connect S3 storage</system:String>
   <system:String x:Key="Dialog.ConnectionDescription">AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi, or another compatible endpoint.</system:String>
   <system:String x:Key="Dialog.ConnectionName">Connection name</system:String>
-  <system:String x:Key="Dialog.Provider">Provider</system:String>
-  <system:String x:Key="Dialog.S3Compatible">S3 compatible</system:String>
   <system:String x:Key="Dialog.Region">Region</system:String>
   <system:String x:Key="Dialog.CustomEndpoint">Custom endpoint</system:String>
   <system:String x:Key="Dialog.EndpointWatermark">https://s3.example.com (optional)</system:String>
@@ -33,7 +31,7 @@
   <system:String x:Key="Dialog.Acceleration">Use transfer acceleration</system:String>
   <system:String x:Key="Dialog.SignatureVersion">Signature version</system:String>
   <system:String x:Key="Dialog.MaximumRetries">Maximum retries</system:String>
-  <system:String x:Key="Dialog.SecretEncryptionNote">Secret keys are encrypted with Windows DPAPI for the current user. They are never included in exports or logs.</system:String>
+  <system:String x:Key="Dialog.SecretEncryptionNote">Secret keys use your operating system's secure storage: DPAPI on Windows, Keychain on macOS, or Secret Service on Linux. They are never included in exports or logs.</system:String>
   <system:String x:Key="Dialog.TestConnection">Test connection</system:String>
   <system:String x:Key="Dialog.SaveConnection">Save connection</system:String>
   <system:String x:Key="Dialog.TestingConnection">Testing connection…</system:String>
@@ -180,7 +178,7 @@
   <system:String x:Key="Model.Current">Current</system:String>
   <system:String x:Key="Model.Queued">Queued</system:String>
 
-  <system:String x:Key="Validation.ConnectionFieldsRequired">Name, region, access key, and secret key are required.</system:String>
+  <system:String x:Key="Validation.ConnectionFieldsRequired">Name, access key, and secret key are required.</system:String>
   <system:String x:Key="Validation.CustomEndpointAbsolute">Custom endpoint must be an absolute URL, including http:// or https://.</system:String>
   <system:String x:Key="Validation.RetainUntilUtc">Retain-until must be a valid UTC date and time.</system:String>
   <system:String x:Key="Validation.PairFormat">Expected key=value, got '{0}'.</system:String>
@@ -194,7 +192,6 @@
   <system:String x:Key="Validation.ConfigurationIdRequired">A configuration ID is required.</system:String>
   <system:String x:Key="Validation.AccessKeyRequired">Access Key ID is required.</system:String>
   <system:String x:Key="Validation.SecretKeyRequired">Secret Access Key is required.</system:String>
-  <system:String x:Key="Validation.RegionRequired">Region is required.</system:String>
   <system:String x:Key="Validation.NameRequired">A name is required.</system:String>
   <system:String x:Key="Validation.KeyOutsidePrefix">Key '{0}' is outside source prefix '{1}'.</system:String>
   <system:String x:Key="Validation.LocalDirectoryRequired">A local directory is required.</system:String>

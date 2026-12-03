@@ -67,7 +67,7 @@
   <system:String x:Key="Status.OperationFailed">操作失败。</system:String>
   <system:String x:Key="Status.ConnectFirst">请先连接到 S3 账户。</system:String>
   <system:String x:Key="Status.SelectFile">请选择要生成 URL 的文件。</system:String>
-  <system:String x:Key="Status.CredentialsUnavailable">无法用当前 Windows 账户解密 {0} 的已存密钥，请编辑该连接并重新输入。</system:String>
+  <system:String x:Key="Status.CredentialsUnavailable">当前操作系统账户无法读取 {0} 的已存密钥，请编辑该连接并重新输入。</system:String>
 
   <system:String x:Key="Transfer.UploadFiles">上传 {0} 个文件</system:String>
   <system:String x:Key="Transfer.UploadFolder">上传 {0}</system:String>

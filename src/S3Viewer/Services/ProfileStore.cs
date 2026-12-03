@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using S3Viewer.Models;
 
@@ -7,17 +6,18 @@ namespace S3Viewer.Services;
 
 public sealed class ProfileStore
 {
-    private static readonly byte[] Entropy = "S3Viewer.Profile.v1"u8.ToArray();
     private readonly string _path;
+    private readonly ISecretProtector _secrets;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly JsonSerializerOptions _json = new() { WriteIndented = true };
     private bool _writesBlocked;
 
-    public ProfileStore(string? path = null)
+    public ProfileStore(string? path = null, ISecretProtector? secretProtector = null)
     {
         _path = path ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "S3Viewer", "connections.json");
+        _secrets = secretProtector ?? SecretProtector.Create();
     }
 
     public async Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default)
@@ -45,9 +45,9 @@ public sealed class ProfileStore
                 try
                 {
                     if (!string.IsNullOrWhiteSpace(profile.EncryptedSecret))
-                        profile.SecretAccessKey = Unprotect(profile.EncryptedSecret);
+                        profile.SecretAccessKey = await _secrets.UnprotectAsync(profile.EncryptedSecret, cancellationToken);
                     if (!string.IsNullOrWhiteSpace(profile.EncryptedSessionToken))
-                        profile.SessionToken = Unprotect(profile.EncryptedSessionToken);
+                        profile.SessionToken = await _secrets.UnprotectAsync(profile.EncryptedSessionToken, cancellationToken);
                 }
                 catch (Exception error) when (error is CryptographicException or FormatException)
                 {
@@ -71,14 +71,19 @@ public sealed class ProfileStore
         try
         {
             if (_writesBlocked) throw new InvalidOperationException(Localization.Get("Validation.ProfilesWriteBlocked"));
-            var snapshot = profiles.Select(profile =>
+            var snapshot = new List<ConnectionProfile>();
+            foreach (var profile in profiles)
             {
                 var clone = profile.Clone();
                 var keepStored = profile.CredentialsUnavailable && string.IsNullOrEmpty(profile.SecretAccessKey);
-                clone.EncryptedSecret = keepStored ? profile.EncryptedSecret : Protect(profile.SecretAccessKey);
-                clone.EncryptedSessionToken = keepStored ? profile.EncryptedSessionToken : Protect(profile.SessionToken);
-                return clone;
-            }).ToList();
+                clone.EncryptedSecret = keepStored
+                    ? profile.EncryptedSecret
+                    : await _secrets.ProtectAsync(profile.SecretAccessKey, profile.EncryptedSecret, cancellationToken);
+                clone.EncryptedSessionToken = keepStored
+                    ? profile.EncryptedSessionToken
+                    : await _secrets.ProtectAsync(profile.SessionToken, profile.EncryptedSessionToken, cancellationToken);
+                snapshot.Add(clone);
+            }
 
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var temporary = _path + ".tmp";
@@ -108,12 +113,4 @@ public sealed class ProfileStore
             return Localization.Format("Validation.ProfilesUnreadable", error.Message);
         }
     }
-
-    private static string Protect(string value) => string.IsNullOrEmpty(value)
-        ? ""
-        : Convert.ToBase64String(ProtectedData.Protect(
-            Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
-
-    private static string Unprotect(string value) => Encoding.UTF8.GetString(ProtectedData.Unprotect(
-        Convert.FromBase64String(value), Entropy, DataProtectionScope.CurrentUser));
 }
