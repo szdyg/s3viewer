@@ -18,7 +18,7 @@
     <Border BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="300,*,Auto" Margin="0,0,24,0">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0" Spacing="10">
-          <Path Data="M12 2L21 7V17L12 22L3 17V7Z M3 7L12 12L21 7 M12 12V22" Stroke="{StaticResource BrushBlue}" StrokeThickness="2.2" Fill="Transparent" Width="30" Height="30" />
+          <Path Data="M12 2L21 7V17L12 22L3 17V7Z M3 7L12 12L21 7 M12 12V22" Stroke="{StaticResource BrushBlue}" StrokeThickness="2.2" Fill="Transparent" Width="30" Height="30" Stretch="Uniform" />
           <TextBlock VerticalAlignment="Center" FontSize="23" FontWeight="Bold"><Run Text="S3" Foreground="{StaticResource BrushBlack}" /><Run Text="Viewer" Foreground="{StaticResource BrushLightText}" /></TextBlock>
         </StackPanel>
         <Grid Grid.Column="1" Width="360" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0">

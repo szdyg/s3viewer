@@ -172,6 +172,7 @@
   <Style Selector="Path.icon">
     <Setter Property="Width" Value="17" />
     <Setter Property="Height" Value="17" />
+    <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Stroke" Value="{StaticResource BrushText}" />
     <Setter Property="StrokeThickness" Value="1.7" />
     <Setter Property="Fill" Value="Transparent" />
