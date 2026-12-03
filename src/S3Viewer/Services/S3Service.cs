@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Transfer;
@@ -171,8 +172,9 @@ public sealed partial class S3Service : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             var length = new FileInfo(path).Length;
-            var child = new Progress<TransferProgress>(value => progress?.Report(
-                new TransferProgress(completed + value.BytesDone, total, value.Detail)));
+            var offset = completed;
+            var child = new InlineProgress<TransferProgress>(value => progress?.Report(
+                new TransferProgress(offset + value.BytesDone, total, value.Detail)));
             await UploadFileAsync(path, bucket, S3Path.Combine(normalized, Path.GetFileName(path)), child, ct);
             completed += length;
         }
@@ -191,8 +193,9 @@ public sealed partial class S3Service : IDisposable
             ct.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             var length = new FileInfo(path).Length;
-            var child = new Progress<TransferProgress>(value => progress?.Report(
-                new TransferProgress(completed + value.BytesDone, total, value.Detail)));
+            var offset = completed;
+            var child = new InlineProgress<TransferProgress>(value => progress?.Report(
+                new TransferProgress(offset + value.BytesDone, total, value.Detail)));
             await UploadFileAsync(path, bucket, S3Path.Combine(prefix, relative), child, ct);
             completed += length;
         }
@@ -207,20 +210,32 @@ public sealed partial class S3Service : IDisposable
         if (!string.IsNullOrWhiteSpace(versionId)) request.VersionId = versionId;
         using var response = await _client.GetObjectAsync(request, ct);
         var total = response.ContentLength;
-        await using (var input = response.ResponseStream)
-        await using (var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+        // Write to a sibling temporary file so a failed or cancelled download never leaves a
+        // truncated file with a fresh timestamp at the destination (which sync would upload).
+        var temporary = destinationPath + $".{Guid.NewGuid():N}.s3viewer-partial";
+        try
         {
-            var buffer = new byte[81920];
-            long done = 0;
-            int read;
-            while ((read = await input.ReadAsync(buffer, ct)) > 0)
+            await using (var input = response.ResponseStream)
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
             {
-                await output.WriteAsync(buffer.AsMemory(0, read), ct);
-                done += read;
-                progress?.Report(new TransferProgress(done, total, Path.GetFileName(destinationPath)));
+                var buffer = new byte[81920];
+                long done = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer, ct)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, read), ct);
+                    done += read;
+                    progress?.Report(new TransferProgress(done, total, Path.GetFileName(destinationPath)));
+                }
             }
+            if (ToDateTimeOffset(response.LastModified) is { } modified) File.SetLastWriteTimeUtc(temporary, modified.UtcDateTime);
+            File.Move(temporary, destinationPath, true);
         }
-        if (response.LastModified != default) File.SetLastWriteTimeUtc(destinationPath, response.LastModified);
+        catch
+        {
+            try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     public async Task DownloadObjectsAsync(
@@ -228,15 +243,34 @@ public sealed partial class S3Service : IDisposable
         IProgress<TransferProgress>? progress = null, CancellationToken ct = default)
     {
         var expanded = await ExpandKeysAsync(bucket, keys, ct);
-        var total = expanded.Sum(item => item.Size ?? 0);
-        long completed = 0;
+        // Resolve every local path before transferring anything so unsafe keys and keys that
+        // collide on the case-insensitive Windows file system fail fast instead of overwriting.
+        var plan = new List<(ObjectItem Item, string Path)>();
+        var claimed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in expanded)
         {
-            ct.ThrowIfCancellationRequested();
             var path = S3Path.SafeLocalPath(destinationDirectory, item.Key);
+            var normalizedPath = Path.TrimEndingDirectorySeparator(path);
+            if (!claimed.TryAdd(normalizedPath, item.Key))
+                throw new InvalidOperationException(Localization.Format("Validation.LocalPathConflict", claimed[normalizedPath], item.Key));
+            plan.Add((item, path));
+        }
+
+        var total = expanded.Sum(item => item.Size ?? 0);
+        long completed = 0;
+        foreach (var (item, path) in plan)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (S3Path.IsFolderMarker(item.Key))
+            {
+                // Folder markers ("a/b/") are zero-byte placeholders; recreate them as directories.
+                Directory.CreateDirectory(path);
+                continue;
+            }
             var length = item.Size ?? 0;
-            var child = new Progress<TransferProgress>(value => progress?.Report(
-                new TransferProgress(completed + value.BytesDone, total, value.Detail)));
+            var offset = completed;
+            var child = new InlineProgress<TransferProgress>(value => progress?.Report(
+                new TransferProgress(offset + value.BytesDone, total, value.Detail)));
             await DownloadObjectAsync(bucket, item.Key, path, progress: child, ct: ct);
             completed += length;
         }
@@ -246,11 +280,11 @@ public sealed partial class S3Service : IDisposable
         string bucket, IReadOnlyList<string> keys, CancellationToken ct = default)
     {
         var expanded = await ExpandKeysAsync(bucket, keys, ct);
-        await DeleteVersionsAsync(bucket, expanded.Select(item => (item.Key, "")).ToList(), ct);
+        await DeleteVersionsAsync(bucket, expanded.Select(item => (item.Key, (string?)null)).ToList(), ct);
     }
 
     public async Task DeleteVersionsAsync(
-        string bucket, IReadOnlyList<(string Key, string VersionId)> keys, CancellationToken ct = default)
+        string bucket, IReadOnlyList<(string Key, string? VersionId)> keys, CancellationToken ct = default)
     {
         foreach (var chunk in keys.Chunk(1000))
         {
@@ -258,7 +292,12 @@ public sealed partial class S3Service : IDisposable
             {
                 BucketName = bucket,
                 Quiet = true,
-                Objects = chunk.Select(item => new KeyVersion { Key = item.Key, VersionId = item.VersionId }).ToList()
+                // An empty VersionId is serialized as <VersionId /> by the SDK; only send real IDs.
+                Objects = chunk.Select(item => new KeyVersion
+                {
+                    Key = item.Key,
+                    VersionId = string.IsNullOrEmpty(item.VersionId) ? null : item.VersionId
+                }).ToList()
             }, ct);
             if (response.DeleteErrors.Count > 0)
                 throw new AmazonS3Exception(string.Join("; ", response.DeleteErrors.Select(error => $"{error.Key}: {error.Code} {error.Message}")));
@@ -271,17 +310,69 @@ public sealed partial class S3Service : IDisposable
         IProgress<TransferProgress>? progress = null, CancellationToken ct = default)
     {
         var expanded = await ExpandKeysAsync(sourceBucket, keys, ct);
+        var plan = expanded
+            .Select(item => (Item: item, DestinationKey: S3Path.ReplacePrefix(item.Key, sourcePrefix ?? "", destinationPrefix)))
+            .ToList();
+        // Copying an object onto itself and then deleting the "source" would destroy it on
+        // services that accept self-copies, so reject the whole operation before touching data.
+        if (sourceBucket.Equals(destinationBucket, StringComparison.Ordinal) &&
+            plan.FirstOrDefault(entry => entry.Item.Key.Equals(entry.DestinationKey, StringComparison.Ordinal)) is { Item: not null } same)
+            throw new InvalidOperationException(Localization.Format("Validation.SameSourceDestination", same.Item.Key));
+
         var total = expanded.Sum(item => item.Size ?? 0);
         long completed = 0;
-        foreach (var item in expanded)
+        foreach (var (item, destinationKey) in plan)
         {
             ct.ThrowIfCancellationRequested();
-            var destinationKey = S3Path.ReplacePrefix(item.Key, sourcePrefix ?? "", destinationPrefix);
             await CopyObjectAsync(sourceBucket, item.Key, destinationBucket, destinationKey, ct: ct);
             completed += item.Size ?? 0;
             progress?.Report(new TransferProgress(completed, total, item.Key));
             if (deleteSource)
-                await DeleteVersionsAsync(sourceBucket, [(item.Key, "")], ct);
+                await DeleteVersionsAsync(sourceBucket, [(item.Key, null)], ct);
+        }
+    }
+
+    public async Task<bool> ObjectExistsAsync(string bucket, string key, CancellationToken ct = default)
+    {
+        try
+        {
+            await _client.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key }, ct);
+            return true;
+        }
+        catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> PrefixHasObjectsAsync(string bucket, string prefix, CancellationToken ct = default)
+    {
+        var response = await _client.ListObjectsV2Async(new ListObjectsV2Request
+        {
+            BucketName = bucket,
+            Prefix = S3Path.NormalizePrefix(prefix),
+            MaxKeys = 1
+        }, ct);
+        return response.S3Objects.Count > 0;
+    }
+
+    public async Task RenameAsync(string bucket, string sourceKey, string destinationKey, CancellationToken ct = default)
+    {
+        if (sourceKey.Equals(destinationKey, StringComparison.Ordinal))
+            throw new InvalidOperationException(Localization.Format("Validation.SameSourceDestination", sourceKey));
+        var isFolder = S3Path.IsFolderMarker(sourceKey);
+        var exists = isFolder
+            ? await PrefixHasObjectsAsync(bucket, destinationKey, ct)
+            : await ObjectExistsAsync(bucket, destinationKey, ct);
+        if (exists) throw new InvalidOperationException(Localization.Format("Validation.DestinationExists", destinationKey));
+        if (isFolder)
+        {
+            await CopyObjectsAsync(bucket, [sourceKey], sourceKey, bucket, destinationKey, true, ct: ct);
+        }
+        else
+        {
+            await CopyObjectAsync(bucket, sourceKey, bucket, destinationKey, ct: ct);
+            await DeleteVersionsAsync(bucket, [(sourceKey, null)], ct);
         }
     }
 
@@ -295,6 +386,10 @@ public sealed partial class S3Service : IDisposable
             Key = sourceKey,
             VersionId = sourceVersionId
         }, ct);
+        // CopyObject defaults the destination to STANDARD; keep the source class unless overridden.
+        var targetClass = !string.IsNullOrWhiteSpace(storageClass)
+            ? new S3StorageClass(storageClass)
+            : string.IsNullOrWhiteSpace(metadata.StorageClass?.Value) ? null : metadata.StorageClass;
         const long singleCopyLimit = 5L * 1024 * 1024 * 1024;
         if (metadata.ContentLength <= singleCopyLimit)
         {
@@ -306,17 +401,31 @@ public sealed partial class S3Service : IDisposable
                 DestinationBucket = destinationBucket,
                 DestinationKey = destinationKey
             };
-            if (!string.IsNullOrWhiteSpace(storageClass)) request.StorageClass = new S3StorageClass(storageClass);
+            if (targetClass is not null) request.StorageClass = targetClass;
             await _client.CopyObjectAsync(request, ct);
             return;
         }
 
-        var initiated = await _client.InitiateMultipartUploadAsync(new InitiateMultipartUploadRequest
+        // Multipart copies do not inherit anything from the source, so carry over the same
+        // headers, user metadata, and tags that a single CopyObject would have copied.
+        var initiate = new InitiateMultipartUploadRequest
         {
             BucketName = destinationBucket,
             Key = destinationKey,
-            StorageClass = string.IsNullOrWhiteSpace(storageClass) ? metadata.StorageClass : new S3StorageClass(storageClass)
-        }, ct);
+            ContentType = metadata.Headers.ContentType,
+            WebsiteRedirectLocation = metadata.WebsiteRedirectLocation
+        };
+        if (targetClass is not null) initiate.StorageClass = targetClass;
+        if (!string.IsNullOrEmpty(metadata.Headers.CacheControl)) initiate.Headers.CacheControl = metadata.Headers.CacheControl;
+        if (!string.IsNullOrEmpty(metadata.Headers.ContentDisposition)) initiate.Headers.ContentDisposition = metadata.Headers.ContentDisposition;
+        if (!string.IsNullOrEmpty(metadata.Headers.ContentEncoding)) initiate.Headers.ContentEncoding = metadata.Headers.ContentEncoding;
+        if (!string.IsNullOrEmpty(metadata.Headers["Content-Language"])) initiate.Headers["Content-Language"] = metadata.Headers["Content-Language"];
+        if (!string.IsNullOrEmpty(metadata.ExpiresString)) initiate.Headers["Expires"] = metadata.ExpiresString;
+        foreach (var name in metadata.Metadata.Keys) initiate.Metadata[name] = metadata.Metadata[name];
+        var tags = await GetSourceTagsAsync(sourceBucket, sourceKey, sourceVersionId, ct);
+        if (tags.Count > 0) initiate.TagSet = tags;
+
+        var initiated = await _client.InitiateMultipartUploadAsync(initiate, ct);
         try
         {
             var partSize = Math.Max(100L * 1024 * 1024, (metadata.ContentLength + 9999) / 10000);
@@ -349,8 +458,36 @@ public sealed partial class S3Service : IDisposable
         }
         catch
         {
-            await _client.AbortMultipartUploadAsync(destinationBucket, destinationKey, initiated.UploadId, ct);
+            // Use CancellationToken.None: when the copy was cancelled, ct is already cancelled and
+            // would skip the abort, leaving billable orphaned parts behind.
+            try
+            {
+                await _client.AbortMultipartUploadAsync(destinationBucket, destinationKey, initiated.UploadId, CancellationToken.None);
+            }
+            catch (AmazonServiceException)
+            {
+                // Preserve the original failure; the upload stays visible in the multipart dialog.
+            }
             throw;
+        }
+    }
+
+    private async Task<List<Tag>> GetSourceTagsAsync(string bucket, string key, string? versionId, CancellationToken ct)
+    {
+        try
+        {
+            var response = await _client.GetObjectTaggingAsync(new GetObjectTaggingRequest
+            {
+                BucketName = bucket,
+                Key = key,
+                VersionId = versionId
+            }, ct);
+            return response.Tagging ?? [];
+        }
+        catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotImplemented || error.ErrorCode == "NotImplemented")
+        {
+            // Some S3-compatible services do not implement object tagging.
+            return [];
         }
     }
 
@@ -421,7 +558,15 @@ public sealed partial class S3Service : IDisposable
     public Task DeleteObjectTagsAsync(string bucket, string key, CancellationToken ct = default) =>
         _client.DeleteObjectTaggingAsync(new DeleteObjectTaggingRequest { BucketName = bucket, Key = key }, ct);
 
-    public async Task<IReadOnlyList<ObjectItem>> ListVersionsAsync(string bucket, string? prefix = null, CancellationToken ct = default)
+    public Task<IReadOnlyList<ObjectItem>> ListVersionsAsync(string bucket, string? prefix = null, CancellationToken ct = default) =>
+        ListVersionsCoreAsync(bucket, S3Path.NormalizePrefix(prefix), null, ct);
+
+    /// <summary>Lists every version of exactly one object key (not keys that merely share its prefix).</summary>
+    public Task<IReadOnlyList<ObjectItem>> ListObjectVersionsAsync(string bucket, string key, CancellationToken ct = default) =>
+        ListVersionsCoreAsync(bucket, key, key, ct);
+
+    private async Task<IReadOnlyList<ObjectItem>> ListVersionsCoreAsync(
+        string bucket, string prefix, string? exactKey, CancellationToken ct)
     {
         var results = new List<ObjectItem>();
         string? keyMarker = null;
@@ -431,12 +576,14 @@ public sealed partial class S3Service : IDisposable
             var response = await _client.ListVersionsAsync(new ListVersionsRequest
             {
                 BucketName = bucket,
-                Prefix = S3Path.NormalizePrefix(prefix),
+                Prefix = prefix,
                 KeyMarker = keyMarker,
                 VersionIdMarker = versionMarker,
                 MaxKeys = 1000
             }, ct);
-            results.AddRange(response.Versions.Select(item => new ObjectItem
+            results.AddRange(response.Versions
+                .Where(item => exactKey is null || item.Key.Equals(exactKey, StringComparison.Ordinal))
+                .Select(item => new ObjectItem
             {
                 Key = item.Key,
                 DisplayName = item.Key,
@@ -466,7 +613,7 @@ public sealed partial class S3Service : IDisposable
             Key = key,
             Verb = HttpVerb.GET,
             Expires = DateTime.UtcNow.Add(lifetime),
-            Protocol = Protocol.HTTPS
+            Protocol = UsesHttp() ? Protocol.HTTP : Protocol.HTTPS
         };
         if (!string.IsNullOrWhiteSpace(versionId)) request.VersionId = versionId;
         return _client.GetPreSignedURL(request);
@@ -544,13 +691,21 @@ public sealed partial class S3Service : IDisposable
         if (options.Direction == SyncDirection.TwoWay && options.DeleteMissing)
             throw new ArgumentException(Localization.Get("Validation.TwoWayDeleteMissing"), nameof(options));
 
-        var local = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToDictionary(
-            path => Path.GetRelativePath(root, path).Replace('\\', '/'), path => path, StringComparer.OrdinalIgnoreCase);
-        var remote = (await ListAllObjectsAsync(options.Bucket, options.Prefix, ct))
-            .Where(item => !item.Key.EndsWith('/'))
-            .ToDictionary(item => S3Path.ReplacePrefix(item.Key, options.Prefix, ""), item => item, StringComparer.Ordinal);
+        // Windows paths are case-insensitive, so both sides are matched case-insensitively.
+        // Remote keys that differ only by case cannot be mapped to one local file safely.
+        var local = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Where(path => !path.EndsWith(".s3viewer-partial", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(path => Path.GetRelativePath(root, path).Replace('\\', '/'), path => path, StringComparer.OrdinalIgnoreCase);
+        var remote = new Dictionary<string, ObjectItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in await ListAllObjectsAsync(options.Bucket, options.Prefix, ct))
+        {
+            if (S3Path.IsFolderMarker(item.Key)) continue;
+            var relativeKey = S3Path.ReplacePrefix(item.Key, options.Prefix, "");
+            if (!remote.TryAdd(relativeKey, item))
+                throw new InvalidOperationException(Localization.Format("Validation.SyncCaseConflict", remote[relativeKey].Key, item.Key));
+        }
         var changes = 0;
-        var candidates = local.Keys.Union(remote.Keys, StringComparer.Ordinal).ToList();
+        var candidates = local.Keys.Union(remote.Keys, StringComparer.OrdinalIgnoreCase).ToList();
         var total = candidates.Count;
         var index = 0;
         foreach (var relative in candidates)
@@ -558,7 +713,7 @@ public sealed partial class S3Service : IDisposable
             ct.ThrowIfCancellationRequested();
             local.TryGetValue(relative, out var localPath);
             remote.TryGetValue(relative, out var remoteItem);
-            var key = S3Path.Combine(options.Prefix, relative);
+            var key = remoteItem?.Key ?? S3Path.Combine(options.Prefix, relative);
             var upload = localPath is not null && (remoteItem is null || ShouldUpload(localPath, remoteItem, options.CompareChecksum));
             var download = remoteItem is not null && (localPath is null || ShouldDownload(localPath, remoteItem, options.CompareChecksum));
             if (options.Direction == SyncDirection.Upload) download = false;
@@ -576,12 +731,12 @@ public sealed partial class S3Service : IDisposable
             }
             else if (download)
             {
-                await DownloadObjectAsync(options.Bucket, key, S3Path.SafeLocalPath(root, relative), progress: null, ct: ct);
+                await DownloadObjectAsync(options.Bucket, key, localPath ?? S3Path.SafeLocalPath(root, relative), progress: null, ct: ct);
                 changes++;
             }
             if (options.DeleteMissing && options.Direction == SyncDirection.Upload && localPath is null && remoteItem is not null)
             {
-                await DeleteVersionsAsync(options.Bucket, [(remoteItem.Key, "")], ct);
+                await DeleteVersionsAsync(options.Bucket, [(remoteItem.Key, null)], ct);
                 changes++;
             }
             if (options.DeleteMissing && options.Direction == SyncDirection.Download && localPath is not null && remoteItem is null)
@@ -663,8 +818,29 @@ public sealed partial class S3Service : IDisposable
         return Convert.ToHexString(System.Security.Cryptography.MD5.HashData(stream)).ToLowerInvariant();
     }
 
-    private static DateTimeOffset? ToDateTimeOffset(DateTime value) =>
-        value == default ? null : new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+    /// <summary>
+    /// Converts an SDK timestamp to UTC. AWSSDK v3 returns most timestamps as
+    /// <see cref="DateTimeKind.Local"/>, so they must be converted, not relabelled.
+    /// </summary>
+    public static DateTimeOffset? ToDateTimeOffset(DateTime value) => value == default
+        ? null
+        : value.Kind switch
+        {
+            DateTimeKind.Utc => new DateTimeOffset(value, TimeSpan.Zero),
+            DateTimeKind.Local => new DateTimeOffset(value.ToUniversalTime(), TimeSpan.Zero),
+            _ => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc), TimeSpan.Zero)
+        };
+
+    private bool UsesHttp()
+    {
+        var config = _client.Config;
+        if (config is null) return false;
+        if (!string.IsNullOrWhiteSpace(config.ServiceURL) &&
+            Uri.TryCreate(config.ServiceURL, UriKind.Absolute, out var serviceUrl))
+            return serviceUrl.Scheme == Uri.UriSchemeHttp;
+        return config.UseHttp;
+    }
+
 
     private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
 

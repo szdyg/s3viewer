@@ -13,6 +13,11 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
     private readonly S3Service _service;
     private readonly string _bucket;
     private ObjectMetadataModel? _metadata;
+    // Lock settings as last read from S3; saving only sends what the user actually changed so a
+    // Legal Hold toggle can never re-write (and, in COMPLIANCE mode, irreversibly extend) retention.
+    private string _loadedRetentionMode = "";
+    private string _loadedRetainUntil = "";
+    private bool _loadedLegalHold;
 
     public string Key { get; }
     public ObservableCollection<ObjectItem> Versions { get; } = [];
@@ -62,13 +67,17 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
             {
                 var retention = await _service.GetRetentionAsync(_bucket, Key);
                 RetentionMode = retention?.Mode?.Value ?? "";
-                RetainUntil = retention is null ? "" : retention.RetainUntilDate.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+                // The SDK returns a local-kind DateTime; convert it rather than relabelling it as UTC.
+                RetainUntil = retention is null ? "" : FormatUtc(S3Service.ToDateTimeOffset(retention.RetainUntilDate));
             }
             catch (Amazon.S3.AmazonS3Exception) { }
             try { LegalHold = (await _service.GetLegalHoldAsync(_bucket, Key))?.Status == ObjectLockLegalHoldStatus.On; }
             catch (Amazon.S3.AmazonS3Exception) { }
+            _loadedRetentionMode = RetentionMode;
+            _loadedRetainUntil = RetainUntil;
+            _loadedLegalHold = LegalHold;
             Versions.Clear();
-            foreach (var version in await _service.ListVersionsAsync(_bucket, Key)) Versions.Add(version);
+            foreach (var version in await _service.ListObjectVersionsAsync(_bucket, Key)) Versions.Add(version);
             Status = Localization.Get("Properties.Loaded");
         });
     }
@@ -89,6 +98,9 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
                 Metadata = ParsePairs(MetadataText)
             };
             await _service.UpdateObjectMetadataAsync(_bucket, Key, updated, _metadata.ETag, StorageClass);
+            // The self-copy can change the ETag (multipart or SSE-KMS objects); refresh it so the
+            // next save's If-Match precondition does not fail.
+            _metadata = await _service.GetObjectMetadataAsync(_bucket, Key);
             Status = Localization.Get("Properties.MetadataSaved");
         });
     }
@@ -111,19 +123,34 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
 
     public async Task SaveLockAsync() => await RunAsync(async () =>
     {
-        if (!string.IsNullOrWhiteSpace(RetentionMode))
+        var mode = RetentionMode.Trim();
+        var until = RetainUntil.Trim();
+        var retentionChanged = !mode.Equals(_loadedRetentionMode, StringComparison.Ordinal) ||
+            !until.Equals(_loadedRetainUntil, StringComparison.Ordinal);
+        var legalHoldChanged = LegalHold != _loadedLegalHold;
+        if (retentionChanged && mode.Length > 0)
         {
-            if (!DateTimeOffset.TryParse(RetainUntil, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until))
+            if (!DateTimeOffset.TryParse(until, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
                 throw new ArgumentException(Localization.Get("Validation.RetainUntilUtc"));
             await _service.PutRetentionAsync(_bucket, Key, new ObjectLockRetention
             {
-                Mode = new ObjectLockRetentionMode(RetentionMode),
-                RetainUntilDate = until.UtcDateTime
+                Mode = new ObjectLockRetentionMode(mode),
+                RetainUntilDate = parsed.UtcDateTime
             }, false);
+            _loadedRetentionMode = mode;
+            _loadedRetainUntil = until;
         }
-        await _service.PutLegalHoldAsync(_bucket, Key, LegalHold);
-        Status = Localization.Get("Properties.LockSaved");
+        if (legalHoldChanged)
+        {
+            await _service.PutLegalHoldAsync(_bucket, Key, LegalHold);
+            _loadedLegalHold = LegalHold;
+        }
+        Status = Localization.Get(retentionChanged || legalHoldChanged ? "Properties.LockSaved" : "Properties.LockUnchanged");
     });
+
+    private static string FormatUtc(DateTimeOffset? value) =>
+        value?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) ?? "";
 
     public async Task RestoreVersionAsync(ObjectItem version) => await RunAsync(async () =>
     {

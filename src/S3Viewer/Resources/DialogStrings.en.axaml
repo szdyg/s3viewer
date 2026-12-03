@@ -118,6 +118,7 @@
   <system:String x:Key="Properties.TagsSaved">Object tags saved.</system:String>
   <system:String x:Key="Properties.AclSaved">Object ACL saved.</system:String>
   <system:String x:Key="Properties.LockSaved">Object Lock settings saved.</system:String>
+  <system:String x:Key="Properties.LockUnchanged">Object Lock settings are unchanged; nothing was sent.</system:String>
   <system:String x:Key="Properties.RestoredVersion">Restored version {0} as the current version.</system:String>
   <system:String x:Key="Properties.Failed">The object operation failed.</system:String>
 
@@ -201,4 +202,12 @@
   <system:String x:Key="Validation.DotSegments">Dot path segments are not supported.</system:String>
   <system:String x:Key="Validation.TwoWayDeleteMissing">Delete-missing is ambiguous for two-way sync; run a one-way sync instead.</system:String>
   <system:String x:Key="Validation.BucketName">Bucket names must be 3–63 lowercase letters, digits, dots, or hyphens.</system:String>
+  <system:String x:Key="Validation.SameSourceDestination">The destination is the same as the source: '{0}'.</system:String>
+  <system:String x:Key="Validation.DestinationExists">'{0}' already exists. Choose a different name.</system:String>
+  <system:String x:Key="Validation.LocalPathConflict">Objects '{0}' and '{1}' map to the same local file because Windows file names are not case-sensitive.</system:String>
+  <system:String x:Key="Validation.SyncCaseConflict">Remote objects '{0}' and '{1}' differ only by letter case and cannot be synchronized with a Windows folder.</system:String>
+  <system:String x:Key="Validation.UnsupportedLocalName">Object key '{0}' contains a name that is not valid on Windows (reserved characters, a trailing dot or space, or a device name).</system:String>
+  <system:String x:Key="Validation.ProfilesWriteBlocked">Saved connections could not be read or backed up, so saving is disabled to avoid overwriting them.</system:String>
+  <system:String x:Key="Validation.ProfilesBackedUp">Saved connections could not be read ({1}). The original file was copied to '{0}'.</system:String>
+  <system:String x:Key="Validation.ProfilesUnreadable">Saved connections could not be read ({0}) and no backup could be made; saving is disabled to avoid overwriting them.</system:String>
 </ResourceDictionary>

@@ -33,7 +33,13 @@ public sealed class S3ClientFactory : IS3ClientFactory
             Timeout = TimeSpan.FromSeconds(100),
             SignatureVersion = profile.SignatureVersion
         };
-        if (profile.IsCustomEndpoint) config.ServiceURL = profile.Endpoint.Trim();
+        if (profile.IsCustomEndpoint)
+        {
+            // Setting ServiceURL clears RegionEndpoint, after which the SDK infers the signing
+            // region from the host (usually us-east-1). Keep signing with the configured region.
+            config.ServiceURL = profile.Endpoint.Trim();
+            config.AuthenticationRegion = profile.Region.Trim();
+        }
         return new AmazonS3Client(credentials, config);
     }
 }

@@ -67,6 +67,7 @@
   <system:String x:Key="Status.OperationFailed">操作失败。</system:String>
   <system:String x:Key="Status.ConnectFirst">请先连接到 S3 账户。</system:String>
   <system:String x:Key="Status.SelectFile">请选择要生成 URL 的文件。</system:String>
+  <system:String x:Key="Status.CredentialsUnavailable">无法用当前 Windows 账户解密 {0} 的已存密钥，请编辑该连接并重新输入。</system:String>
 
   <system:String x:Key="Transfer.UploadFiles">上传 {0} 个文件</system:String>
   <system:String x:Key="Transfer.UploadFolder">上传 {0}</system:String>
@@ -115,4 +116,10 @@
   <system:String x:Key="MainPrompt.ExportObjects">导出对象列表</system:String>
   <system:String x:Key="MainPrompt.SelectBucket">选择存储桶</system:String>
   <system:String x:Key="MainPrompt.SelectBucketMessage">请先打开存储桶，再管理其未完成的分段上传。</system:String>
+  <system:String x:Key="MainPrompt.MoveTitle">移动对象</system:String>
+  <system:String x:Key="MainPrompt.MoveSelectionMessage">将选中的 {0} 项（包括所选文件夹下的全部内容）移动到“{1}”？每个对象复制成功后会删除源对象。</system:String>
+  <system:String x:Key="MainPrompt.MovePrefixMessage">将“{0}”下的全部内容移动到“{1}”？每个对象复制成功后会删除源对象。</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteTitle">删除缺失项</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteRemoteMessage">“{0}”下在“{1}”中不存在的对象将被永久删除。是否继续？</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteLocalMessage">“{0}”中在“{1}”下不存在的文件将被永久删除。是否继续？</system:String>
 </ResourceDictionary>

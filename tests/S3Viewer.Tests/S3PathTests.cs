@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using S3Viewer.Services;
 using Xunit;
 
@@ -36,4 +37,13 @@ public sealed class S3PathTests
         var result = S3Path.SafeLocalPath(root, "a/b/file.txt");
         Assert.StartsWith(Path.GetFullPath(root), result, StringComparison.OrdinalIgnoreCase);
     }
+
+    [AvaloniaTheory]
+    [InlineData("a:b.txt")]
+    [InlineData("docs/CON")]
+    [InlineData("docs/nul.txt")]
+    [InlineData("trailing./file.txt")]
+    [InlineData("name ")]
+    public void SafeLocalPathRejectsNamesWindowsCannotStore(string key) =>
+        Assert.Throws<InvalidOperationException>(() => S3Path.SafeLocalPath(Path.GetTempPath(), key));
 }

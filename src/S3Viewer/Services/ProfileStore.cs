@@ -11,6 +11,7 @@ public sealed class ProfileStore
     private readonly string _path;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly JsonSerializerOptions _json = new() { WriteIndented = true };
+    private bool _writesBlocked;
 
     public ProfileStore(string? path = null)
     {
@@ -25,15 +26,37 @@ public sealed class ProfileStore
         try
         {
             if (!File.Exists(_path)) return [];
-            await using var stream = File.OpenRead(_path);
-            var profiles = await JsonSerializer.DeserializeAsync<List<ConnectionProfile>>(stream, _json, cancellationToken) ?? [];
+            List<ConnectionProfile> profiles;
+            try
+            {
+                await using var stream = File.OpenRead(_path);
+                profiles = await JsonSerializer.DeserializeAsync<List<ConnectionProfile>>(stream, _json, cancellationToken) ?? [];
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // The caller starts with an empty list after a failure; preserve the unreadable file
+                // so the next save cannot silently destroy every stored connection.
+                throw new InvalidDataException(PreserveUnreadableFile(error), error);
+            }
             foreach (var profile in profiles)
             {
-                if (!string.IsNullOrWhiteSpace(profile.EncryptedSecret))
-                    profile.SecretAccessKey = Unprotect(profile.EncryptedSecret);
-                if (!string.IsNullOrWhiteSpace(profile.EncryptedSessionToken))
-                    profile.SessionToken = Unprotect(profile.EncryptedSessionToken);
+                // One profile that cannot be decrypted (copied from another account or machine)
+                // must not prevent the remaining connections from loading.
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(profile.EncryptedSecret))
+                        profile.SecretAccessKey = Unprotect(profile.EncryptedSecret);
+                    if (!string.IsNullOrWhiteSpace(profile.EncryptedSessionToken))
+                        profile.SessionToken = Unprotect(profile.EncryptedSessionToken);
+                }
+                catch (Exception error) when (error is CryptographicException or FormatException)
+                {
+                    profile.SecretAccessKey = "";
+                    profile.SessionToken = "";
+                    profile.CredentialsUnavailable = true;
+                }
             }
+            _writesBlocked = false;
             return profiles;
         }
         finally
@@ -47,11 +70,13 @@ public sealed class ProfileStore
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (_writesBlocked) throw new InvalidOperationException(Localization.Get("Validation.ProfilesWriteBlocked"));
             var snapshot = profiles.Select(profile =>
             {
                 var clone = profile.Clone();
-                clone.EncryptedSecret = Protect(profile.SecretAccessKey);
-                clone.EncryptedSessionToken = Protect(profile.SessionToken);
+                var keepStored = profile.CredentialsUnavailable && string.IsNullOrEmpty(profile.SecretAccessKey);
+                clone.EncryptedSecret = keepStored ? profile.EncryptedSecret : Protect(profile.SecretAccessKey);
+                clone.EncryptedSessionToken = keepStored ? profile.EncryptedSessionToken : Protect(profile.SessionToken);
                 return clone;
             }).ToList();
 
@@ -66,6 +91,21 @@ public sealed class ProfileStore
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private string PreserveUnreadableFile(Exception error)
+    {
+        var backup = $"{_path}.unreadable-{DateTime.Now:yyyyMMddHHmmss}.bak";
+        try
+        {
+            File.Copy(_path, backup, true);
+            return Localization.Format("Validation.ProfilesBackedUp", backup, error.Message);
+        }
+        catch (Exception backupError) when (backupError is IOException or UnauthorizedAccessException)
+        {
+            _writesBlocked = true;
+            return Localization.Format("Validation.ProfilesUnreadable", error.Message);
         }
     }
 

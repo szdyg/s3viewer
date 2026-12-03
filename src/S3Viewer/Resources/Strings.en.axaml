@@ -67,6 +67,7 @@
   <system:String x:Key="Status.OperationFailed">The operation failed.</system:String>
   <system:String x:Key="Status.ConnectFirst">Connect to an S3 account first.</system:String>
   <system:String x:Key="Status.SelectFile">Select a file to generate a URL.</system:String>
+  <system:String x:Key="Status.CredentialsUnavailable">Saved secrets for {0} could not be decrypted for this Windows account. Edit the connection to re-enter them.</system:String>
 
   <system:String x:Key="Transfer.UploadFiles">Upload {0} files</system:String>
   <system:String x:Key="Transfer.UploadFolder">Upload {0}</system:String>
@@ -115,4 +116,10 @@
   <system:String x:Key="MainPrompt.ExportObjects">Export object list</system:String>
   <system:String x:Key="MainPrompt.SelectBucket">Select a bucket</system:String>
   <system:String x:Key="MainPrompt.SelectBucketMessage">Open a bucket before managing its incomplete multipart uploads.</system:String>
+  <system:String x:Key="MainPrompt.MoveTitle">Move objects</system:String>
+  <system:String x:Key="MainPrompt.MoveSelectionMessage">Move {0} selected items, including everything below selected folders, to '{1}'? Source objects are deleted after each successful copy.</system:String>
+  <system:String x:Key="MainPrompt.MovePrefixMessage">Move everything under '{0}' to '{1}'? Source objects are deleted after each successful copy.</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteTitle">Delete missing items</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteRemoteMessage">Objects under '{0}' that do not exist in '{1}' will be permanently deleted. Continue?</system:String>
+  <system:String x:Key="MainPrompt.SyncDeleteLocalMessage">Files in '{0}' that do not exist under '{1}' will be permanently deleted. Continue?</system:String>
 </ResourceDictionary>

@@ -13,6 +13,9 @@ public sealed partial class TransferItem : ObservableObject
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _status = Localization.Get("Model.Queued");
     [ObservableProperty] private string _detail = "";
-    [ObservableProperty] private bool _isCompleted;
-    [ObservableProperty] private bool _isFaulted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRunning))] private bool _isCompleted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRunning))] private bool _isFaulted;
+
+    /// <summary>Only running transfers can be cancelled; failed or cancelled ones are finished too.</summary>
+    public bool IsRunning => !IsCompleted && !IsFaulted;
 }

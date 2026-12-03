@@ -118,6 +118,7 @@
   <system:String x:Key="Properties.TagsSaved">已保存对象标签。</system:String>
   <system:String x:Key="Properties.AclSaved">已保存对象 ACL。</system:String>
   <system:String x:Key="Properties.LockSaved">已保存对象锁定设置。</system:String>
+  <system:String x:Key="Properties.LockUnchanged">对象锁定设置未改变，未发送任何请求。</system:String>
   <system:String x:Key="Properties.RestoredVersion">已将版本 {0} 恢复为当前版本。</system:String>
   <system:String x:Key="Properties.Failed">对象操作失败。</system:String>
 
@@ -201,4 +202,12 @@
   <system:String x:Key="Validation.DotSegments">不支持点路径段。</system:String>
   <system:String x:Key="Validation.TwoWayDeleteMissing">双向同步时删除目标多余项目存在歧义，请改用单向同步。</system:String>
   <system:String x:Key="Validation.BucketName">存储桶名称必须由 3–63 个小写字母、数字、点或连字符组成。</system:String>
+  <system:String x:Key="Validation.SameSourceDestination">目标与源相同：“{0}”。</system:String>
+  <system:String x:Key="Validation.DestinationExists">“{0}”已存在，请换一个名称。</system:String>
+  <system:String x:Key="Validation.LocalPathConflict">对象“{0}”和“{1}”在 Windows 上会对应同一个本地文件（文件名不区分大小写）。</system:String>
+  <system:String x:Key="Validation.SyncCaseConflict">远端对象“{0}”和“{1}”仅大小写不同，无法与 Windows 文件夹同步。</system:String>
+  <system:String x:Key="Validation.UnsupportedLocalName">对象键“{0}”包含 Windows 不支持的名称（保留字符、末尾的点或空格，或设备名）。</system:String>
+  <system:String x:Key="Validation.ProfilesWriteBlocked">无法读取也无法备份已保存的连接，为避免覆盖已禁止保存。</system:String>
+  <system:String x:Key="Validation.ProfilesBackedUp">无法读取已保存的连接（{1}）。原文件已复制到“{0}”。</system:String>
+  <system:String x:Key="Validation.ProfilesUnreadable">无法读取已保存的连接（{0}），且无法创建备份；为避免覆盖已禁止保存。</system:String>
 </ResourceDictionary>

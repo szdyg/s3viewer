@@ -53,7 +53,7 @@ public sealed partial class S3Service
     private static readonly Dictionary<string, AdvancedHandler> Handlers = new()
     {
         ["location"] = new(typeof(GetBucketLocationRequest),
-            (s, b, _, ct) => s._client.GetBucketLocationAsync(new GetBucketLocationRequest { BucketName = b }, ct).ContinueWith(t => (object?)t.Result, ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default), null, null),
+            async (s, b, _, ct) => await s._client.GetBucketLocationAsync(new GetBucketLocationRequest { BucketName = b }, ct), null, null),
         ["acl"] = new(typeof(PutACLRequest),
             async (s, b, _, ct) => await s._client.GetACLAsync(new GetACLRequest { BucketName = b }, ct),
             async (s, b, _, request, ct) => await s._client.PutACLAsync((PutACLRequest)request, ct), null),
@@ -204,17 +204,40 @@ public sealed partial class S3Service
 
     private static object BuildRequest(Type type, object? response, string bucket, string configurationId, string operation)
     {
-        object request;
-        if (operation == "policy")
+        // Operations whose Get* response and Put* request use different property names need an
+        // explicit mapping; otherwise the editable template is empty and saving it would erase
+        // the current configuration (for example, disabling access logging).
+        object request = operation switch
         {
-            request = new PutBucketPolicyRequest { Policy = (response as GetBucketPolicyResponse)?.Policy ?? "" };
-        }
-        else
-        {
-            request = Activator.CreateInstance(type) ?? throw new InvalidOperationException(Localization.Format("Validation.CannotCreateRequest", type.Name));
-            if (response is not null) CopyMatchingProperties(response, request);
-        }
+            "policy" => new PutBucketPolicyRequest { Policy = (response as GetBucketPolicyResponse)?.Policy ?? "" },
+            "logging" => new PutBucketLoggingRequest
+            {
+                LoggingConfig = (response as GetBucketLoggingResponse)?.BucketLoggingConfig ?? new S3BucketLoggingConfig()
+            },
+            "requestPayment" => new PutBucketRequestPaymentRequest
+            {
+                RequestPaymentConfiguration = new RequestPaymentConfiguration
+                {
+                    Payer = (response as GetBucketRequestPaymentResponse)?.Payer ?? "BucketOwner"
+                }
+            },
+            "acceleration" => new PutBucketAccelerateConfigurationRequest
+            {
+                AccelerateConfiguration = new AccelerateConfiguration
+                {
+                    Status = (response as GetBucketAccelerateConfigurationResponse)?.Status ?? BucketAccelerateStatus.Suspended
+                }
+            },
+            _ => CreateRequest(type, response)
+        };
         SetIdentity(request, bucket, configurationId);
+        return request;
+    }
+
+    private static object CreateRequest(Type type, object? response)
+    {
+        var request = Activator.CreateInstance(type) ?? throw new InvalidOperationException(Localization.Format("Validation.CannotCreateRequest", type.Name));
+        if (response is not null) CopyMatchingProperties(response, request);
         return request;
     }
 

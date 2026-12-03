@@ -27,5 +27,12 @@ public sealed class ConnectionProfile
     [JsonIgnore]
     public bool IsCustomEndpoint => !string.IsNullOrWhiteSpace(Endpoint);
 
+    /// <summary>
+    /// Set when the stored secret could not be decrypted (for example, the file came from another
+    /// Windows account). The encrypted values are kept on save until the user re-enters them.
+    /// </summary>
+    [JsonIgnore]
+    public bool CredentialsUnavailable { get; set; }
+
     public ConnectionProfile Clone() => (ConnectionProfile)MemberwiseClone();
 }

@@ -39,22 +39,28 @@ public sealed partial class MainWindow : Window
     private async void AddConnection_Click(object? sender, RoutedEventArgs e)
     {
         var dialog = new ConnectionDialog();
-        if (await dialog.ShowDialog<bool>(this))
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        try { await ViewModel.SaveProfileAsync(dialog.Profile); }
+        catch (Exception error)
         {
-            await ViewModel.SaveProfileAsync(dialog.Profile);
-            await ViewModel.ConnectAsync();
+            await ShowError(Localization.Get("Main.AddConnection"), error);
+            return;
         }
+        await ViewModel.ConnectAsync();
     }
 
     private async void EditConnection_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedProfile is not { } selected) return;
         var dialog = new ConnectionDialog(selected);
-        if (await dialog.ShowDialog<bool>(this))
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        try { await ViewModel.SaveProfileAsync(dialog.Profile, selected); }
+        catch (Exception error)
         {
-            await ViewModel.SaveProfileAsync(dialog.Profile, selected);
-            await ViewModel.ConnectAsync();
+            await ShowError(Localization.Get("Dialog.EditConnection"), error);
+            return;
         }
+        await ViewModel.ConnectAsync();
     }
 
     private async void DeleteConnection_Click(object? sender, RoutedEventArgs e)
@@ -63,7 +69,10 @@ public sealed partial class MainWindow : Window
         if (await Confirm(Localization.Get("Main.RemoveConnection"),
             Localization.Format("MainPrompt.RemoveConnectionMessage", selected.Name),
             Localization.Get("MainPrompt.Remove")))
-            await ViewModel.DeleteProfileAsync(selected);
+        {
+            try { await ViewModel.DeleteProfileAsync(selected); }
+            catch (Exception error) { await ShowError(Localization.Get("Main.RemoveConnection"), error); }
+        }
     }
 
     private async void Connect_Click(object? sender, RoutedEventArgs e) => await ViewModel.ConnectAsync();
@@ -154,16 +163,27 @@ public sealed partial class MainWindow : Window
     {
         if (ViewModel.SelectedBucket is null || ViewModel.SelectedObjects.Count == 0) return;
         var dialog = new CopyDialog(ViewModel.SelectedBucket.Name, ViewModel.CurrentPrefix);
-        if (await dialog.ShowDialog<bool>(this))
-            ViewModel.CopySelection(dialog.DestinationBucket, dialog.DestinationPrefix, dialog.Move);
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        if (dialog.Move && !await Confirm(Localization.Get("MainPrompt.MoveTitle"),
+                Localization.Format("MainPrompt.MoveSelectionMessage", ViewModel.SelectedObjects.Count,
+                    $"{dialog.DestinationBucket}/{dialog.DestinationPrefix}"),
+                Localization.Get("Transfer.Move")))
+            return;
+        ViewModel.CopySelection(dialog.DestinationBucket, dialog.DestinationPrefix, dialog.Move);
     }
 
     private async void CopyPrefix_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedBucket is null) return;
         var dialog = new CopyDialog(ViewModel.SelectedBucket.Name, ViewModel.CurrentPrefix);
-        if (await dialog.ShowDialog<bool>(this))
-            ViewModel.CopyPrefix(dialog.DestinationBucket, dialog.DestinationPrefix, dialog.Move);
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        if (dialog.Move && !await Confirm(Localization.Get("MainPrompt.MoveTitle"),
+                Localization.Format("MainPrompt.MovePrefixMessage",
+                    $"{ViewModel.SelectedBucket.Name}/{ViewModel.CurrentPrefix}",
+                    $"{dialog.DestinationBucket}/{dialog.DestinationPrefix}"),
+                Localization.Get("Transfer.Move")))
+            return;
+        ViewModel.CopyPrefix(dialog.DestinationBucket, dialog.DestinationPrefix, dialog.Move);
     }
 
     private async void Rename_Click(object? sender, RoutedEventArgs e)
@@ -181,7 +201,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowProperties(ObjectItem item)
     {
-        if (ViewModel.SelectedBucket is null) return;
+        if (ViewModel.SelectedBucket is null || ViewModel.ConnectedProfile is null) return;
         var model = new ObjectPropertiesViewModel(ViewModel.Service, ViewModel.SelectedBucket.Name, item.Key);
         var dialog = new ObjectPropertiesDialog(ViewModel.Service, ViewModel.SelectedBucket.Name) { DataContext = model };
         await dialog.LoadAsync();
@@ -249,7 +269,16 @@ public sealed partial class MainWindow : Window
     {
         if (ViewModel.SelectedBucket is null || ViewModel.IsBucketView) return;
         var dialog = new SyncDialog(ViewModel.SelectedBucket.Name, ViewModel.CurrentPrefix);
-        if (await dialog.ShowDialog<bool>(this) && dialog.Options is not null) ViewModel.Synchronize(dialog.Options);
+        if (!await dialog.ShowDialog<bool>(this) || dialog.Options is not { } options) return;
+        if (options.DeleteMissing)
+        {
+            var message = options.Direction == SyncDirection.Upload
+                ? Localization.Format("MainPrompt.SyncDeleteRemoteMessage", $"{options.Bucket}/{options.Prefix}", options.LocalDirectory)
+                : Localization.Format("MainPrompt.SyncDeleteLocalMessage", options.LocalDirectory, $"{options.Bucket}/{options.Prefix}");
+            if (!await Confirm(Localization.Get("MainPrompt.SyncDeleteTitle"), message, Localization.Get("MainPrompt.Delete")))
+                return;
+        }
+        ViewModel.Synchronize(options);
     }
 
     private async void BucketConfiguration_Click(object? sender, RoutedEventArgs e)

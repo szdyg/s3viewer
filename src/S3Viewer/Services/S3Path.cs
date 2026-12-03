@@ -36,10 +36,14 @@ public static class S3Path
         return destination + key[source.Length..];
     }
 
+    /// <summary>True for zero-byte "folder" placeholder keys such as <c>photos/2024/</c>.</summary>
+    public static bool IsFolderMarker(string key) => key.EndsWith('/');
+
     public static string SafeLocalPath(string root, string key)
     {
         if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException(Localization.Get("Validation.LocalDirectoryRequired"), nameof(root));
         ValidateSegments(key);
+        ValidateWindowsSegments(key);
         var fullRoot = Path.GetFullPath(root);
         var relative = key.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
         var result = Path.GetFullPath(Path.Combine(fullRoot, relative));
@@ -47,6 +51,24 @@ public static class S3Path
         if (!result.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(Localization.Format("Validation.UnsafeDownloadPath", key));
         return result;
+    }
+
+    private static readonly char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
+
+    // Names Windows silently rewrites or reserves: ':' would write an NTFS alternate data stream,
+    // trailing dots/spaces are stripped (colliding with other keys), and device names never open.
+    private static void ValidateWindowsSegments(string key)
+    {
+        foreach (var segment in key.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var stem = segment.Split('.')[0].TrimEnd(' ');
+            var reserved = stem.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" ||
+                (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                                      stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+                 stem[3] is >= '1' and <= '9');
+            if (segment.IndexOfAny(InvalidFileNameChars) >= 0 || segment.EndsWith('.') || segment.EndsWith(' ') || reserved)
+                throw new InvalidOperationException(Localization.Format("Validation.UnsupportedLocalName", key));
+        }
     }
 
     private static void ValidateSegments(string value)

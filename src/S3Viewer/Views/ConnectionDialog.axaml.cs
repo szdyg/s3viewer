@@ -41,6 +41,7 @@ public sealed partial class ConnectionDialog : Window
         Profile.AccessKeyId = Text("AccessKeyText");
         Profile.SecretAccessKey = this.FindControl<TextBox>("SecretKeyText")!.Text ?? "";
         Profile.SessionToken = this.FindControl<TextBox>("SessionTokenText")!.Text ?? "";
+        if (!string.IsNullOrEmpty(Profile.SecretAccessKey)) Profile.CredentialsUnavailable = false;
         Profile.UsePathStyle = this.FindControl<CheckBox>("PathStyleCheck")!.IsChecked == true;
         Profile.UseHttp = this.FindControl<CheckBox>("HttpCheck")!.IsChecked == true;
         Profile.UseDualStack = this.FindControl<CheckBox>("DualStackCheck")!.IsChecked == true;
