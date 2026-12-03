@@ -15,7 +15,8 @@ public sealed partial class S3Service
         Formatting = Formatting.Indented,
         NullValueHandling = NullValueHandling.Ignore,
         DefaultValueHandling = DefaultValueHandling.Ignore,
-        Converters = { new StringEnumConverter(), new AwsConstantClassConverter() }
+        MissingMemberHandling = MissingMemberHandling.Error,
+        Converters = { new StringEnumConverter(), new AwsConstantClassConverter(), new AwsFilterPredicateConverter() }
     };
 
     private sealed record AdvancedHandler(
@@ -168,11 +169,17 @@ public sealed partial class S3Service
     {
         var handler = Handler(operation);
         if (handler.Write is null) throw new InvalidOperationException(Localization.Format("Validation.AdvancedReadOnly", operation));
-        if (string.IsNullOrWhiteSpace(requestJson)) throw new ArgumentException(Localization.Get("Validation.JsonRequestRequired"), nameof(requestJson));
-        var request = JsonConvert.DeserializeObject(requestJson, handler.RequestType, AdvancedJson)
-            ?? throw new ArgumentException(Localization.Get("Validation.JsonRequestEmpty"), nameof(requestJson));
+        var request = DeserializeAdvancedRequest(operation, requestJson);
         SetIdentity(request, bucket, configurationId);
         await handler.Write(this, bucket, configurationId, request, ct);
+    }
+
+    internal static object DeserializeAdvancedRequest(string operation, string requestJson)
+    {
+        var handler = Handler(operation);
+        if (string.IsNullOrWhiteSpace(requestJson)) throw new ArgumentException(Localization.Get("Validation.JsonRequestRequired"), nameof(requestJson));
+        return JsonConvert.DeserializeObject(requestJson, handler.RequestType, AdvancedJson)
+            ?? throw new ArgumentException(Localization.Get("Validation.JsonRequestEmpty"), nameof(requestJson));
     }
 
     public async Task DeleteAdvancedAsync(string operation, string bucket, string configurationId = "", CancellationToken ct = default)
@@ -268,7 +275,9 @@ public sealed partial class S3Service
         foreach (var propertyName in new[] { "Configuration", "IntelligentTieringConfiguration", "InventoryConfiguration", "MetricsConfiguration", "AnalyticsConfiguration" })
         {
             var configuration = type.GetProperty(propertyName)?.GetValue(request);
-            configuration?.GetType().GetProperty("Id")?.SetValue(configuration, configurationId);
+            if (configuration is null) continue;
+            foreach (var idProperty in new[] { "Id", "IntelligentTieringId", "InventoryId", "MetricsId", "AnalyticsId" })
+                configuration.GetType().GetProperty(idProperty)?.SetValue(configuration, configurationId);
         }
     }
 

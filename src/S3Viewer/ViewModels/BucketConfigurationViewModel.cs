@@ -14,8 +14,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     [ObservableProperty] private AdvancedOperationDescriptor? _selectedOperation;
     [ObservableProperty] private string _configurationId = "";
-    [ObservableProperty] private string _currentJson = Localization.Get("Configuration.InitialJson");
-    [ObservableProperty] private string _requestJson = "{}";
+    [ObservableProperty] private ConfigurationForm? _editor;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private bool _isBusy;
@@ -29,6 +28,11 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         SelectedOperation = Operations.FirstOrDefault(operation => operation.Id == "versioning");
     }
 
+    partial void OnSelectedOperationChanged(AdvancedOperationDescriptor? value)
+    {
+        if (value is not null) Editor = new ConfigurationForm(ConfigurationFormFactory.Create(value.Id), "{}");
+    }
+
     public async Task LoadAsync()
     {
         if (SelectedOperation is null) return;
@@ -37,19 +41,28 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     private async Task LoadCoreAsync()
     {
-        var document = await _service.LoadAdvancedAsync(SelectedOperation!.Id, _bucket, ConfigurationId);
-        CurrentJson = document.CurrentJson;
-        RequestJson = document.RequestJson;
-        Status = Localization.Format("Configuration.Loaded", SelectedOperation.Title);
+        var operation = SelectedOperation!;
+        var document = await _service.LoadAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+        var source = operation.CanWrite ? document.RequestJson : document.CurrentJson;
+        Editor = new ConfigurationForm(ConfigurationFormFactory.Create(operation.Id), source);
+        Status = Localization.Format("Configuration.Loaded", operation.Title);
     }
 
     public async Task SaveAsync()
     {
-        if (SelectedOperation is null || !SelectedOperation.CanWrite) return;
+        if (SelectedOperation is null || !SelectedOperation.CanWrite || Editor is null) return;
         await RunAsync(async () =>
         {
-            await _service.SaveAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId, RequestJson);
-            Status = Localization.Format("Configuration.Saved", SelectedOperation.Title);
+            if (Editor.ShouldDelete && SelectedOperation.CanDelete)
+            {
+                await _service.DeleteAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId);
+                Status = Localization.Format("Configuration.Deleted", SelectedOperation.Title);
+            }
+            else
+            {
+                await _service.SaveAdvancedAsync(SelectedOperation.Id, _bucket, ConfigurationId, Editor.BuildRequestJson());
+                Status = Localization.Format("Configuration.Saved", SelectedOperation.Title);
+            }
             await LoadCoreAsync();
         });
     }
@@ -64,6 +77,10 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
             await LoadCoreAsync();
         });
     }
+
+    public void AddItem(ConfigurationGroup group) => group.AddItem();
+
+    public void RemoveItem(ConfigurationGroup group, ConfigurationItem item) => group.RemoveItem(item);
 
     private async Task RunAsync(Func<Task> action)
     {

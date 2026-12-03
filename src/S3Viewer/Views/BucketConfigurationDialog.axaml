@@ -4,8 +4,52 @@
         xmlns:models="clr-namespace:S3Viewer.Models"
         x:Class="S3Viewer.Views.BucketConfigurationDialog"
         x:DataType="vm:BucketConfigurationViewModel"
-        Width="1180" Height="760" MinWidth="940" MinHeight="620"
-        WindowStartupLocation="CenterOwner" Title="{DynamicResource Configuration.Title}">
+        Width="1180" Height="780" MinWidth="940" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Title="{DynamicResource Configuration.Title}"
+        Opened="Dialog_Opened">
+  <Window.DataTemplates>
+    <DataTemplate DataType="models:ConfigurationField">
+      <Grid RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,16">
+        <TextBlock Text="{Binding Label}" Classes="form-label" FontWeight="SemiBold" IsVisible="{Binding !IsBoolean}" />
+        <Grid Grid.Row="1" Margin="0,5,0,0">
+          <TextBox Text="{Binding Value}" IsVisible="{Binding IsText}" IsEnabled="{Binding IsEnabled}" />
+          <TextBox Text="{Binding Value}" IsVisible="{Binding IsMultiline}" IsEnabled="{Binding IsEnabled}" AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="82" MaxHeight="150" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+          <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}" IsVisible="{Binding IsChoice}" IsEnabled="{Binding IsEnabled}" HorizontalAlignment="Left" MinWidth="280">
+            <ComboBox.ItemTemplate><DataTemplate DataType="models:ConfigurationOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsVisible="{Binding IsBoolean}" />
+        </Grid>
+        <TextBlock Grid.Row="2" Text="{Binding Hint}" Classes="meta" TextWrapping="Wrap" Margin="0,5,0,0"
+                   IsVisible="{Binding HasHint}" MaxWidth="720" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="models:ConfigurationItem">
+      <Border Classes="card" Padding="14" Margin="0,0,0,10">
+        <Grid RowDefinitions="Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{StaticResource BrushBlack}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="ghost icon" ToolTip.Tip="{DynamicResource Configuration.RemoveItem}"
+                    Tag="{Binding}" Click="RemoveItem_Click"><Path Classes="icon" Data="{StaticResource IconTrash}" /></Button>
+          </Grid>
+          <ItemsControl Grid.Row="1" ItemsSource="{Binding Fields}" Margin="0,14,0,0" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="models:ConfigurationGroup">
+      <Border BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0" Margin="0,4,0,18" Padding="0,18,0,0">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Classes="h2" />
+          <TextBlock Text="{Binding Description}" Classes="meta" TextWrapping="Wrap" Margin="0,4,0,12"
+                     IsVisible="{Binding HasDescription}" MaxWidth="740" />
+          <ItemsControl ItemsSource="{Binding Items}" />
+          <Button HorizontalAlignment="Left" Tag="{Binding}" Click="AddItem_Click" Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon" Data="{StaticResource IconPlus}" /><TextBlock Text="{DynamicResource Configuration.AddItem}" VerticalAlignment="Center" /></StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </Window.DataTemplates>
   <Grid Margin="24" RowDefinitions="Auto,Auto,*,52">
     <TextBlock Text="{DynamicResource Configuration.Title}" Classes="h1" />
     <TextBlock Grid.Row="1" Margin="0,5,0,18" Text="{DynamicResource Configuration.Description}" Classes="meta" />
@@ -13,29 +57,25 @@
       <Border Classes="card" Padding="10">
         <Grid RowDefinitions="Auto,*">
           <TextBlock Text="{DynamicResource Configuration.Section}" Classes="section" Margin="8,4,8,10" />
-          <ListBox Grid.Row="1" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}" SelectionChanged="Operation_Changed">
+          <ListBox x:Name="OperationList" Grid.Row="1" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}" SelectionChanged="Operation_Changed">
             <ListBox.ItemTemplate><DataTemplate DataType="models:AdvancedOperationDescriptor"><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Text="{Binding Group}" Classes="meta" Margin="0,2,0,0" /></StackPanel></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </Grid>
       </Border>
-      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,52">
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,52">
         <TextBlock Text="{Binding SelectedOperation.Title}" Classes="h2" />
         <TextBlock Grid.Row="1" Text="{Binding SelectedOperation.Description}" TextWrapping="Wrap" Margin="0,4,0,12" MaxWidth="760" />
-        <TabControl Grid.Row="2">
-          <TabItem Header="{DynamicResource Configuration.WriteRequest}">
-            <Grid RowDefinitions="Auto,*" Margin="0,12,0,0">
-              <Grid ColumnDefinitions="140,300,*" Height="36" IsVisible="{Binding SelectedOperation.UsesConfigurationId}">
-                <TextBlock Classes="form-label" Text="{DynamicResource Configuration.Id}" />
-                <TextBox Grid.Column="1" Text="{Binding ConfigurationId}" />
-              </Grid>
-              <TextBox Grid.Row="1" Text="{Binding RequestJson}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" Margin="0,10,0,0" />
-            </Grid>
-          </TabItem>
-          <TabItem Header="{DynamicResource Configuration.Current}">
-            <TextBox Text="{Binding CurrentJson}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" Margin="0,12,0,0" />
-          </TabItem>
-        </TabControl>
-        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <Grid Grid.Row="2" ColumnDefinitions="140,300,*" Margin="0,0,0,14" IsVisible="{Binding SelectedOperation.UsesConfigurationId}">
+          <TextBlock Classes="form-label" Text="{DynamicResource Configuration.Id}" />
+          <TextBox Grid.Column="1" Text="{Binding ConfigurationId}" Watermark="{DynamicResource Configuration.IdHint}" />
+        </Grid>
+        <ScrollViewer Grid.Row="3" Padding="0,0,8,0">
+          <StackPanel IsEnabled="{Binding SelectedOperation.CanWrite}">
+            <ItemsControl x:Name="GuidedFields" ItemsSource="{Binding Editor.Fields}" />
+            <ItemsControl x:Name="GuidedGroups" ItemsSource="{Binding Editor.Groups}" />
+          </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
           <Button Content="{DynamicResource Configuration.Load}" Click="Load_Click" IsEnabled="{Binding !IsBusy}" MinWidth="92" HorizontalAlignment="Left" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
             <Button Content="{DynamicResource Configuration.Delete}" Classes="danger" Click="Delete_Click" IsVisible="{Binding SelectedOperation.CanDelete}" IsEnabled="{Binding !IsBusy}" />
