@@ -1,0 +1,135 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for artifacts (e.g. 1.2.3). Defaults to 0.0.0-dev"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  PROJECT: src/S3Viewer/S3Viewer.csproj
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/S3Viewer.Tests/S3Viewer.Tests.csproj -c Release
+
+  package:
+    needs: test
+    name: package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: win-x64,     os: windows-latest, rid: win-x64,     kind: exe }
+          - { name: win-arm64,   os: windows-latest, rid: win-arm64,   kind: exe }
+          - { name: macos-arm64, os: macos-latest,   rid: osx-arm64,   kind: dmg, arch: arm64 }
+          - { name: macos-x64,   os: macos-latest,   rid: osx-x64,     kind: dmg, arch: x64 }
+          - { name: linux-x64,   os: ubuntu-latest,  rid: linux-x64,   kind: deb, arch: amd64 }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, rid: linux-arm64, kind: deb, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="${INPUT_VERSION:-0.0.0-dev}"
+          fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          # Debian uses '~' to sort pre-releases before the final release.
+          echo "DEB_VERSION=$(printf '%s' "$V" | sed 's/-/~/')" >> "$GITHUB_ENV"
+
+      # ---------- Windows: single-file exe ----------
+      - name: Publish (Windows)
+        if: matrix.kind == 'exe'
+        shell: bash
+        run: >
+          dotnet publish "$PROJECT" -c Release -r ${{ matrix.rid }} --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None -p:Version="$VERSION" -o publish
+
+      - name: Stage exe
+        if: matrix.kind == 'exe'
+        shell: bash
+        run: |
+          mkdir dist
+          cp publish/S3Viewer.exe "dist/S3Viewer-$VERSION-${{ matrix.name }}.exe"
+
+      # ---------- macOS / Linux: self-contained folder ----------
+      - name: Publish (macOS/Linux)
+        if: matrix.kind != 'exe'
+        run: >
+          dotnet publish "$PROJECT" -c Release -r ${{ matrix.rid }} --self-contained
+          -p:DebugType=None -p:Version="$VERSION" -o publish
+
+      - uses: actions/setup-python@v5
+        if: matrix.kind != 'exe'
+        with:
+          python-version: "3.12"
+
+      - name: Generate icons
+        if: matrix.kind != 'exe'
+        run: |
+          python -m pip install --quiet pillow
+          python packaging/make-icons.py src/S3Viewer/Assets/S3Viewer.ico --png icon.png --icns icon.icns
+
+      - name: Build dmg
+        if: matrix.kind == 'dmg'
+        run: bash packaging/build-dmg.sh publish "$VERSION" "${{ matrix.arch }}" icon.icns dist
+
+      - name: Build deb
+        if: matrix.kind == 'deb'
+        run: bash packaging/build-deb.sh publish "$DEB_VERSION" "${{ matrix.arch }}" icon.png dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s3viewer-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: s3viewer-*
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

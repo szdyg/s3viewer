@@ -37,6 +37,23 @@ The bucket configuration editor supports reading, creating, updating, and deleti
 
 Also includes multipart copy for large files, transfer progress and cancellation, directory synchronization, and listing and aborting incomplete multipart uploads.
 
+## Download and Install
+
+Prebuilt packages are published on the [Releases](../../releases) page. They are self-contained, so the .NET runtime is not required.
+
+| Platform | Package | Install |
+| --- | --- | --- |
+| Windows (x64 / arm64) | `S3Viewer-<version>-win-*.exe` | Run the executable directly; no installer needed. |
+| macOS (Apple Silicon / Intel) | `S3Viewer-<version>-macos-arm64.dmg` / `-x64.dmg` | Open the dmg and drag **S3 Viewer** into Applications. |
+| Linux (amd64 / arm64) | `s3viewer_<version>_amd64.deb` / `_arm64.deb` | `sudo apt install ./s3viewer_<version>_amd64.deb` |
+
+Notes:
+
+- The packages are not code-signed. On Windows, SmartScreen may warn; choose **More info → Run anyway**. On macOS, right-click the app and choose **Open** the first time, or run `xattr -cr "/Applications/S3 Viewer.app"`.
+- On Linux, install `libsecret-tools` and make sure a Secret Service (such as GNOME Keyring or KWallet) is running, otherwise credentials cannot be saved.
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a tag such as `v1.0.0` is pushed. The workflow can also be started manually from the Actions tab to produce artifacts without publishing a release.
+
 ## Requirements
 
 - Windows 10/11, macOS, or Linux.

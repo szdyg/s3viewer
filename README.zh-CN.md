@@ -37,6 +37,23 @@
 
 另提供大文件分段复制、传输进度与取消、目录同步，以及未完成 Multipart Upload 的查询和中止。
 
+## 下载与安装
+
+预编译安装包发布在 [Releases](../../releases) 页面。安装包均为自包含，无需另外安装 .NET 运行时。
+
+| 平台 | 安装包 | 安装方式 |
+| --- | --- | --- |
+| Windows（x64 / arm64） | `S3Viewer-<version>-win-*.exe` | 直接运行，无需安装程序。 |
+| macOS（Apple Silicon / Intel） | `S3Viewer-<version>-macos-arm64.dmg` / `-x64.dmg` | 打开 dmg，将 **S3 Viewer** 拖入“应用程序”。 |
+| Linux（amd64 / arm64） | `s3viewer_<version>_amd64.deb` / `_arm64.deb` | `sudo apt install ./s3viewer_<version>_amd64.deb` |
+
+说明：
+
+- 安装包未做代码签名。Windows 上 SmartScreen 可能给出警告，请选择“更多信息 → 仍要运行”；macOS 首次打开需右键选择“打开”，或执行 `xattr -cr "/Applications/S3 Viewer.app"`。
+- Linux 需安装 `libsecret-tools` 并确保 Secret Service（如 GNOME Keyring 或 KWallet）正在运行，否则无法保存凭证。
+
+推送 `v1.0.0` 这类标签时，GitHub Actions（`.github/workflows/release.yml`）会自动构建并发布 Release。也可以在 Actions 页面手动触发，只生成构建产物而不发布。
+
 ## 环境要求
 
 - Windows 10/11、macOS 或 Linux。
