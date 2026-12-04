@@ -9,7 +9,10 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 {
     private readonly S3Service _service;
     private readonly string _bucket;
+    // The editor's content belongs to the (operation, configuration ID) pair it was loaded for;
+    // saving under any other identity would copy one configuration's content over another.
     private AdvancedOperationDescriptor? _loadedOperation;
+    private string _loadedConfigurationId = "";
 
     public ObservableCollection<AdvancedOperationDescriptor> Operations { get; } = new(S3Service.GetAdvancedOperations());
 
@@ -42,10 +45,22 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         UpdateCanSave();
     }
 
+    partial void OnConfigurationIdChanged(string value) => UpdateCanSave();
+
     partial void OnIsBusyChanged(bool value) => UpdateCanSave();
 
     private void UpdateCanSave() =>
-        CanSave = !IsBusy && Editor is not null && SelectedOperation is { CanWrite: true } operation && ReferenceEquals(_loadedOperation, operation);
+        CanSave = !IsBusy && Editor is not null && SelectedOperation is { CanWrite: true } operation && IsLoaded(operation, EffectiveConfigurationId(operation));
+
+    private bool IsLoaded(AdvancedOperationDescriptor operation, string configurationId) =>
+        ReferenceEquals(_loadedOperation, operation) && string.Equals(_loadedConfigurationId, configurationId, StringComparison.Ordinal);
+
+    private bool IsCurrent(AdvancedOperationDescriptor operation, string configurationId) =>
+        ReferenceEquals(SelectedOperation, operation) && string.Equals(EffectiveConfigurationId(operation), configurationId, StringComparison.Ordinal);
+
+    // The ID box is hidden for operations that do not use it, so a stale value must not leak into them.
+    private string EffectiveConfigurationId(AdvancedOperationDescriptor operation) =>
+        operation.UsesConfigurationId ? ConfigurationId : "";
 
     public async Task LoadAsync()
     {
@@ -55,15 +70,25 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
 
     private async Task LoadCoreAsync()
     {
-        // Selection changes while a load is in flight are dropped by the IsBusy guard, so keep
-        // loading until the result matches the operation that is still selected.
+        // Selection or ID changes while a load is in flight are dropped by the IsBusy guard, so
+        // keep loading until the result (or failure) matches the operation and ID still selected.
         while (SelectedOperation is { } operation)
         {
-            var document = await _service.LoadAdvancedAsync(operation.Id, _bucket, ConfigurationId);
-            if (!ReferenceEquals(SelectedOperation, operation)) continue;
+            var configurationId = EffectiveConfigurationId(operation);
+            AdvancedDocument document;
+            try
+            {
+                document = await _service.LoadAdvancedAsync(operation.Id, _bucket, configurationId);
+            }
+            catch when (!IsCurrent(operation, configurationId))
+            {
+                continue;
+            }
+            if (!IsCurrent(operation, configurationId)) continue;
             var source = operation.CanWrite ? document.RequestJson : document.HasConfiguration ? document.CurrentJson : "{}";
             Editor = new ConfigurationForm(ConfigurationFormFactory.Create(operation.Id), source);
             _loadedOperation = operation;
+            _loadedConfigurationId = configurationId;
             UpdateCanSave();
             Status = Localization.Format("Configuration.Loaded", operation.Title);
             return;
@@ -75,16 +100,17 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         if (!CanSave) return;
         var operation = SelectedOperation!;
         var editor = Editor!;
+        var configurationId = _loadedConfigurationId;
         await RunAsync(async () =>
         {
             if (editor.ShouldDelete && operation.CanDelete)
             {
-                await _service.DeleteAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+                await _service.DeleteAdvancedAsync(operation.Id, _bucket, configurationId);
                 Status = Localization.Format("Configuration.Deleted", operation.Title);
             }
             else
             {
-                await _service.SaveAdvancedAsync(operation.Id, _bucket, ConfigurationId, editor.BuildRequestJson());
+                await _service.SaveAdvancedAsync(operation.Id, _bucket, configurationId, editor.BuildRequestJson());
                 Status = Localization.Format("Configuration.Saved", operation.Title);
             }
             await LoadCoreAsync();
@@ -96,7 +122,7 @@ public sealed partial class BucketConfigurationViewModel : ObservableObject
         if (SelectedOperation is not { CanDelete: true } operation) return;
         await RunAsync(async () =>
         {
-            await _service.DeleteAdvancedAsync(operation.Id, _bucket, ConfigurationId);
+            await _service.DeleteAdvancedAsync(operation.Id, _bucket, EffectiveConfigurationId(operation));
             Status = Localization.Format("Configuration.Deleted", operation.Title);
             await LoadCoreAsync();
         });

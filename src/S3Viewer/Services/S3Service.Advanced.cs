@@ -4,6 +4,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
 using S3Viewer.Models;
 
 namespace S3Viewer.Services;
@@ -19,16 +20,14 @@ public sealed partial class S3Service
         Converters = { new StringEnumConverter(), new AwsConstantClassConverter(), new AwsFilterPredicateConverter() }
     };
 
-    // Object ACL JSON is a serialized GetACLResponse edited in place, so it carries response-only
-    // members (ResponseMetadata, HttpStatusCode, ...) that PutACLRequest must ignore.
-    private static readonly JsonSerializerSettings ObjectAclJson = new()
-    {
-        Formatting = Formatting.Indented,
-        NullValueHandling = NullValueHandling.Ignore,
-        DefaultValueHandling = DefaultValueHandling.Ignore,
-        MissingMemberHandling = MissingMemberHandling.Ignore,
-        Converters = { new StringEnumConverter(), new AwsConstantClassConverter() }
-    };
+    // Object ACL JSON is a serialized GetACLResponse edited in place. Its response-only members
+    // (ResponseMetadata, HttpStatusCode, ...) are stripped before strict deserialization so that
+    // misspelled request members still fail instead of silently submitting an incomplete ACL.
+    private static readonly string[] ObjectAclResponseOnlyMembers = typeof(GetACLResponse)
+        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Select(property => property.Name)
+        .Except(typeof(PutACLRequest).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name), StringComparer.Ordinal)
+        .ToArray();
 
     private sealed record AdvancedHandler(
         Type RequestType,
@@ -209,7 +208,11 @@ public sealed partial class S3Service
 
     public async Task PutObjectAclJsonAsync(string bucket, string key, string json, CancellationToken ct = default)
     {
-        var request = JsonConvert.DeserializeObject<PutACLRequest>(json, ObjectAclJson)
+        if (string.IsNullOrWhiteSpace(json) || JToken.Parse(json) is not JObject document)
+            throw new ArgumentException(Localization.Get("Validation.JsonAclRequired"), nameof(json));
+        foreach (var member in ObjectAclResponseOnlyMembers)
+            document.Property(member, StringComparison.OrdinalIgnoreCase)?.Remove();
+        var request = document.ToObject<PutACLRequest>(JsonSerializer.Create(AdvancedJson))
             ?? throw new ArgumentException(Localization.Get("Validation.JsonAclRequired"), nameof(json));
         request.BucketName = bucket;
         request.Key = key;
@@ -293,8 +296,10 @@ public sealed partial class S3Service
         }
     }
 
+    // A deleted or mistyped bucket is also a 404, but it must surface as an error rather than as
+    // "no configuration" with an editable template.
     private static bool IsMissingConfiguration(AmazonS3Exception error) =>
-        error.StatusCode == HttpStatusCode.NotFound ||
+        error.ErrorCode != "NoSuchBucket" && error.StatusCode == HttpStatusCode.NotFound ||
         error.ErrorCode is "NoSuchBucketPolicy" or "NoSuchCORSConfiguration" or "NoSuchWebsiteConfiguration" or
             "NoSuchLifecycleConfiguration" or "NoSuchTagSet" or "NoSuchConfiguration" or
             "ObjectLockConfigurationNotFoundError" or "ReplicationConfigurationNotFoundError" or

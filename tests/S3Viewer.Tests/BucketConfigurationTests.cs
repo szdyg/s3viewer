@@ -299,6 +299,129 @@ public sealed class BucketConfigurationTests
     }
 
     [AvaloniaFact]
+    public async Task ConfigurationIdChangeDisablesSaveUntilReloaded()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetBucketMetricsConfigurationAsync(It.IsAny<GetBucketMetricsConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((GetBucketMetricsConfigurationRequest request, CancellationToken _) => MetricsResponse(request.MetricsId));
+        PutBucketMetricsConfigurationRequest? sent = null;
+        client.Setup(c => c.PutBucketMetricsConfigurationAsync(It.IsAny<PutBucketMetricsConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<PutBucketMetricsConfigurationRequest, CancellationToken>((request, _) => sent = request)
+            .ReturnsAsync(new PutBucketMetricsConfigurationResponse());
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "metrics");
+        model.ConfigurationId = "A";
+        await model.LoadAsync();
+        Assert.True(model.CanSave);
+
+        model.ConfigurationId = "B";
+        Assert.False(model.CanSave);
+        await model.SaveAsync();
+        client.Verify(c => c.PutBucketMetricsConfigurationAsync(It.IsAny<PutBucketMetricsConfigurationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        model.ConfigurationId = "A";
+        Assert.True(model.CanSave);
+        model.ConfigurationId = "B";
+        await model.LoadAsync();
+        Assert.True(model.CanSave);
+        await model.SaveAsync();
+
+        Assert.NotNull(sent);
+        Assert.Equal("B", sent.MetricsId);
+        Assert.Equal("b/", ((MetricsPrefixPredicate)sent.MetricsConfiguration.MetricsFilter.MetricsFilterPredicate).Prefix);
+    }
+
+    [AvaloniaFact]
+    public async Task ConfigurationIdChangedDuringLoadLoadsLatestId()
+    {
+        var first = new TaskCompletionSource<GetBucketMetricsConfigurationResponse>();
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetBucketMetricsConfigurationAsync(It.Is<GetBucketMetricsConfigurationRequest>(r => r.MetricsId == "A"), It.IsAny<CancellationToken>()))
+            .Returns(first.Task);
+        client.Setup(c => c.GetBucketMetricsConfigurationAsync(It.Is<GetBucketMetricsConfigurationRequest>(r => r.MetricsId == "B"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MetricsResponse("B"));
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "metrics");
+        model.ConfigurationId = "A";
+
+        var load = model.LoadAsync();
+        model.ConfigurationId = "B";
+        first.SetResult(MetricsResponse("A"));
+        await load;
+
+        Assert.True(model.CanSave);
+        Assert.Equal("b/", model.Editor!.Fields.Single(field => field.Schema.Path.EndsWith(".Prefix", StringComparison.Ordinal)).Value);
+    }
+
+    [AvaloniaFact]
+    public async Task AbandonedLoadFailureDoesNotBlockCurrentOperation()
+    {
+        var lifecycle = new TaskCompletionSource<GetLifecycleConfigurationResponse>();
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.GetLifecycleConfigurationAsync(It.IsAny<GetLifecycleConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(lifecycle.Task);
+        client.Setup(c => c.GetCORSConfigurationAsync(It.IsAny<GetCORSConfigurationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GetCORSConfigurationResponse
+            {
+                Configuration = new CORSConfiguration { Rules = [new CORSRule { AllowedOrigins = ["*"], AllowedMethods = ["GET"] }] }
+            });
+        using var service = new S3Service(client.Object);
+        var model = new BucketConfigurationViewModel(service, "example-bucket");
+        var cors = model.Operations.Single(operation => operation.Id == "cors");
+
+        model.SelectedOperation = model.Operations.Single(operation => operation.Id == "lifecycle");
+        var load = model.LoadAsync();
+        model.SelectedOperation = cors;
+        lifecycle.SetException(new AmazonS3Exception("denied") { StatusCode = System.Net.HttpStatusCode.Forbidden, ErrorCode = "AccessDenied" });
+        await load;
+
+        Assert.Equal("", model.Error);
+        Assert.True(model.CanSave);
+        Assert.Equal("*", model.Editor!.Groups[0].Items.Single().Fields.Single(field => field.Schema.Path == "AllowedOrigins").Value);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Grant")]
+    [InlineData("Permision")]
+    [InlineData("AccessControlLst")]
+    public async Task ObjectAclSaveRejectsMisspelledMembers(string misspelling)
+    {
+        var client = new Mock<IAmazonS3>();
+        using var service = new S3Service(client.Object);
+        var json = """
+            {
+              "HttpStatusCode": "OK",
+              "ResponseMetadata": { "RequestId": "1" },
+              "AccessControlList": {
+                "Owner": { "Id": "owner" },
+                "Grants": [ { "Grantee": { "CanonicalUser": "owner" }, "Permission": "FULL_CONTROL" } ]
+              }
+            }
+            """;
+        var original = misspelling switch
+        {
+            "Grant" => "\"Grants\"",
+            "Permision" => "\"Permission\"",
+            _ => "\"AccessControlList\""
+        };
+        json = json.Replace(original, $"\"{misspelling}\"");
+
+        await Assert.ThrowsAnyAsync<Newtonsoft.Json.JsonException>(() => service.PutObjectAclJsonAsync("bucket", "key.txt", json));
+        client.Verify(c => c.PutACLAsync(It.IsAny<PutACLRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static GetBucketMetricsConfigurationResponse MetricsResponse(string id) => new()
+    {
+        MetricsConfiguration = new MetricsConfiguration
+        {
+            MetricsId = id,
+            MetricsFilter = new MetricsFilter { MetricsFilterPredicate = new MetricsPrefixPredicate(id.ToLowerInvariant() + "/") }
+        }
+    };
+
+    [AvaloniaFact]
     public async Task UncheckingEnableToggleMarksSaveAsDelete()
     {
         var client = new Mock<IAmazonS3>();
