@@ -157,6 +157,13 @@ public sealed partial class MainWindow : Window
         if (sender is DataGrid grid) ViewModel.SetSelection(grid.SelectedItems.Cast<ObjectItem>());
     }
 
+    private void Objects_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not DataGrid grid || e.Source is not Visual source) return;
+        var row = source as DataGridRow ?? source.FindAncestorOfType<DataGridRow>();
+        if (row?.DataContext is ObjectItem item) grid.SelectedItem = item;
+    }
+
     private async void NewFolder_Click(object? sender, RoutedEventArgs e)
     {
         var dialog = new InputDialog(Localization.Get("MainPrompt.CreateFolderTitle"), Localization.Get("MainPrompt.FolderName"),

@@ -1,10 +1,13 @@
 using Amazon.S3;
 using Amazon.S3.Model;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Moq;
 using S3Viewer.Models;
 using S3Viewer.Services;
@@ -31,6 +34,44 @@ public sealed class MainWindowTests
         Assert.Equal("Buckets", model.PageTitle);
         Assert.Empty(model.Profiles);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void RightTappingFileSelectsItForPropertiesMenu()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var model = new MainViewModel(new ProfileStore(Path.Combine(directory, "connections.json")),
+            new S3ClientFactory(), new AppSettingsStore(Path.Combine(directory, "settings.json")));
+        var item = new ObjectItem { Key = "file.txt", DisplayName = "file.txt" };
+        model.IsBucketView = false;
+        model.Objects.Add(item);
+        var window = new MainWindow { DataContext = model };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var grid = window.FindControl<DataGrid>("ObjectsGrid")!;
+            var row = window.GetVisualDescendants().OfType<DataGridRow>()
+                .Single(candidate => ReferenceEquals(candidate.DataContext, item));
+
+            var point = row.TranslatePoint(new Avalonia.Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Right);
+            window.MouseUp(point, MouseButton.Right);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(item, Assert.Single(model.SelectedObjects));
+            Assert.True(grid.ContextMenu!.IsOpen);
+            var menuItems = grid.ContextMenu.Items.Cast<object>().Cast<MenuItem>().ToArray();
+            Assert.Equal([
+                "Properties", "Rename", "Copy or move to…", "Copy or move entire prefix…",
+                "Generate presigned URL", "Open in default application", "Restore from archive",
+                "Download entire prefix", "Export object list as CSV"
+            ], menuItems.Select(item => item.Header).ToArray());
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -141,7 +141,20 @@
             <DataGrid x:Name="BucketsGrid" ItemsSource="{Binding Buckets}" SelectedItem="{Binding SelectedBucket}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" DoubleTapped="Bucket_DoubleTapped" x:CompileBindings="False">
               <DataGrid.Columns><DataGridTextColumn Header="{DynamicResource Main.Name}" Binding="{Binding Name}" Width="4*" /><DataGridTextColumn Header="{DynamicResource Main.Created}" Binding="{Binding CreatedText}" Width="2*" /></DataGrid.Columns>
             </DataGrid>
-            <DataGrid x:Name="ObjectsGrid" ItemsSource="{Binding Objects}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Objects_SelectionChanged" DoubleTapped="Object_DoubleTapped" IsVisible="{Binding !IsBucketView}" DragDrop.AllowDrop="True" DragDrop.DragOver="Objects_DragOver" DragDrop.Drop="Objects_Drop" x:CompileBindings="False">
+            <DataGrid x:Name="ObjectsGrid" ItemsSource="{Binding Objects}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Objects_SelectionChanged" DoubleTapped="Object_DoubleTapped" ContextRequested="Objects_ContextRequested" IsVisible="{Binding !IsBucketView}" DragDrop.AllowDrop="True" DragDrop.DragOver="Objects_DragOver" DragDrop.Drop="Objects_Drop" x:CompileBindings="False">
+              <DataGrid.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{DynamicResource Main.Properties}" Click="Properties_Click" />
+                  <MenuItem Header="{DynamicResource Main.Rename}" Click="Rename_Click" />
+                  <MenuItem Header="{DynamicResource Main.CopyMove}" Click="CopyMove_Click" />
+                  <MenuItem Header="{DynamicResource Main.CopyMovePrefix}" Click="CopyPrefix_Click" />
+                  <MenuItem Header="{DynamicResource Main.GeneratePresignedUrl}" Click="Presign_Click" />
+                  <MenuItem Header="{DynamicResource Main.OpenDefault}" Click="OpenFile_Click" />
+                  <MenuItem Header="{DynamicResource Main.RestoreArchive}" Click="Restore_Click" />
+                  <MenuItem Header="{DynamicResource Main.DownloadPrefix}" Click="DownloadPrefix_Click" />
+                  <MenuItem Header="{DynamicResource Main.ExportCsv}" Click="ExportCsv_Click" />
+                </ContextMenu>
+              </DataGrid.ContextMenu>
               <DataGrid.Columns><DataGridTextColumn Header="{DynamicResource Main.Name}" Binding="{Binding DisplayName}" Width="4*" /><DataGridTextColumn Header="{DynamicResource Main.Size}" Binding="{Binding SizeText}" Width="*" /><DataGridTextColumn Header="{DynamicResource Main.LastModified}" Binding="{Binding ModifiedText}" Width="2*" /><DataGridTextColumn Header="{DynamicResource Main.StorageClass}" Binding="{Binding StorageClass}" Width="*" /><DataGridTextColumn Header="{DynamicResource Main.Kind}" Binding="{Binding Kind}" Width="*" /></DataGrid.Columns>
             </DataGrid>
           </Panel>
