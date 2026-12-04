@@ -62,6 +62,7 @@ public sealed class S3ServiceTests
         PutACLRequest? putAcl = null;
 #pragma warning disable CS0618
         client.Setup(c => c.GetACLAsync(It.IsAny<GetACLRequest>(), default)).ReturnsAsync(new GetACLResponse { AccessControlList = acl });
+        client.Setup(c => c.GetObjectMetadataAsync(It.IsAny<GetObjectMetadataRequest>(), default)).ReturnsAsync(new GetObjectMetadataResponse());
         client.Setup(c => c.CopyObjectAsync(It.IsAny<CopyObjectRequest>(), default))
             .Callback<CopyObjectRequest, CancellationToken>((request, _) => copy = request)
             .ReturnsAsync(new CopyObjectResponse());

@@ -408,4 +408,10 @@
   <system:String x:Key="Validation.ProfilesWriteBlocked">无法读取也无法备份已保存的连接，为避免覆盖已禁止保存。</system:String>
   <system:String x:Key="Validation.ProfilesBackedUp">无法读取已保存的连接（{1}）。原文件已复制到“{0}”。</system:String>
   <system:String x:Key="Validation.ProfilesUnreadable">无法读取已保存的连接（{0}），且无法创建备份；为避免覆盖已禁止保存。</system:String>
+  <system:String x:Key="Validation.DestinationInsideSource">不能把“{0}”复制或移动到它自己的子文件夹“{1}”中。</system:String>
+  <system:String x:Key="Validation.DestinationOverlapsSource">复制“{0}”会覆盖同样在复制范围内的“{1}”。请选择所选对象之外的目标位置。</system:String>
+  <system:String x:Key="Validation.LocalFileFolderConflict">对象“{0}”需要“{2}”是文件，但对象“{1}”需要它是文件夹。</system:String>
+  <system:String x:Key="Validation.LocalPathIsFolder">无法保存对象“{0}”：“{1}”已作为文件夹存在。</system:String>
+  <system:String x:Key="Validation.LocalPathIsFile">对象“{0}”需要文件夹“{1}”，但已存在同名文件。</system:String>
+  <system:String x:Key="Validation.SyncLocalCaseConflict">本地文件“{0}”和“{1}”仅大小写不同，无法同步。</system:String>
 </ResourceDictionary>

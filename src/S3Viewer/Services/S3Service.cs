@@ -185,7 +185,11 @@ public sealed partial class S3Service : IDisposable
         string sourceDirectory, string bucket, string? prefix,
         IProgress<TransferProgress>? progress = null, CancellationToken ct = default)
     {
-        var root = Path.GetFullPath(sourceDirectory);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceDirectory));
+        // Keep the folder itself in the key ("photos/a.jpg"), like a file-manager upload; otherwise
+        // two folders containing the same file name silently overwrite each other.
+        var folderName = Path.GetFileName(root);
+        var destination = folderName.Length == 0 ? S3Path.NormalizePrefix(prefix) : S3Path.Combine(prefix, folderName) + "/";
         var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList();
         var total = files.Sum(path => new FileInfo(path).Length);
         long completed = 0;
@@ -197,7 +201,7 @@ public sealed partial class S3Service : IDisposable
             var offset = completed;
             var child = new InlineProgress<TransferProgress>(value => progress?.Report(
                 new TransferProgress(offset + value.BytesDone, total, value.Detail)));
-            await UploadFileAsync(path, bucket, S3Path.Combine(prefix, relative), child, ct);
+            await UploadFileAsync(path, bucket, S3Path.Combine(destination, relative), child, ct);
             completed += length;
         }
     }
@@ -240,22 +244,27 @@ public sealed partial class S3Service : IDisposable
     }
 
     public async Task DownloadObjectsAsync(
-        string bucket, IReadOnlyList<string> keys, string destinationDirectory,
+        string bucket, IReadOnlyList<string> keys, string destinationDirectory, string? basePrefix = null,
         IProgress<TransferProgress>? progress = null, CancellationToken ct = default)
     {
         var expanded = await ExpandKeysAsync(bucket, keys, ct);
         // Resolve every local path before transferring anything so unsafe keys and keys that
         // collide on the case-insensitive Windows file system fail fast instead of overwriting.
+        // Paths are relative to basePrefix (the folder being browsed), not the bucket root.
         var plan = new List<(ObjectItem Item, string Path)>();
         var claimed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in expanded)
         {
-            var path = S3Path.SafeLocalPath(destinationDirectory, item.Key);
+            var relative = basePrefix is null ? item.Key : S3Path.ReplacePrefix(item.Key, basePrefix, "");
+            if (relative.Length == 0) continue; // The base folder's own marker is the destination itself.
+            var path = S3Path.SafeLocalPath(destinationDirectory, relative);
             var normalizedPath = Path.TrimEndingDirectorySeparator(path);
             if (!claimed.TryAdd(normalizedPath, item.Key))
                 throw new InvalidOperationException(Localization.Format("Validation.LocalPathConflict", claimed[normalizedPath], item.Key));
             plan.Add((item, path));
         }
+        ValidateLocalLayout(destinationDirectory,
+            plan.Select(entry => (entry.Item.Key, entry.Path, S3Path.IsFolderMarker(entry.Item.Key))).ToList());
 
         var total = expanded.Sum(item => item.Size ?? 0);
         long completed = 0;
@@ -314,11 +323,25 @@ public sealed partial class S3Service : IDisposable
         var plan = expanded
             .Select(item => (Item: item, DestinationKey: S3Path.ReplacePrefix(item.Key, sourcePrefix ?? "", destinationPrefix)))
             .ToList();
-        // Copying an object onto itself and then deleting the "source" would destroy it on
-        // services that accept self-copies, so reject the whole operation before touching data.
-        if (sourceBucket.Equals(destinationBucket, StringComparison.Ordinal) &&
-            plan.FirstOrDefault(entry => entry.Item.Key.Equals(entry.DestinationKey, StringComparison.Ordinal)) is { Item: not null } same)
-            throw new InvalidOperationException(Localization.Format("Validation.SameSourceDestination", same.Item.Key));
+        if (sourceBucket.Equals(destinationBucket, StringComparison.Ordinal))
+        {
+            // Copying an object onto itself and then deleting the "source" would destroy it on
+            // services that accept self-copies, so reject the whole operation before touching data.
+            if (plan.FirstOrDefault(entry => entry.Item.Key.Equals(entry.DestinationKey, StringComparison.Ordinal)) is { Item: not null } same)
+                throw new InvalidOperationException(Localization.Format("Validation.SameSourceDestination", same.Item.Key));
+            // A folder copied into itself (or one of its own sub-folders) re-reads keys that earlier
+            // steps already overwrote, so later objects receive the wrong content.
+            foreach (var key in keys.Where(key => key.Length == 0 || S3Path.IsFolderMarker(key)))
+            {
+                var destinationRoot = S3Path.ReplacePrefix(key, sourcePrefix ?? "", destinationPrefix);
+                if (destinationRoot.StartsWith(key, StringComparison.Ordinal))
+                    throw new InvalidOperationException(Localization.Format("Validation.DestinationInsideSource", key, destinationRoot));
+            }
+            // Any destination that is also a pending source would be overwritten before it is read.
+            var sources = plan.Select(entry => entry.Item.Key).ToHashSet(StringComparer.Ordinal);
+            if (plan.FirstOrDefault(entry => sources.Contains(entry.DestinationKey)) is { Item: not null } overlap)
+                throw new InvalidOperationException(Localization.Format("Validation.DestinationOverlapsSource", overlap.Item.Key, overlap.DestinationKey));
+        }
 
         var total = expanded.Sum(item => item.Size ?? 0);
         long completed = 0;
@@ -511,7 +534,16 @@ public sealed partial class S3Service : IDisposable
         string bucket, string key, ObjectMetadataModel value, string? expectedETag = null,
         string? storageClass = null, CancellationToken ct = default)
     {
-        var currentAcl = await _client.GetACLAsync(new GetACLRequest { BucketName = bucket, Key = key }, ct);
+        GetACLResponse? currentAcl = null;
+        try
+        {
+            currentAcl = await _client.GetACLAsync(new GetACLRequest { BucketName = bucket, Key = key }, ct);
+        }
+        catch (AmazonS3Exception error) when (IsUnsupportedFeature(error))
+        {
+            // S3-compatible services without object ACLs have nothing to restore after the copy.
+        }
+        var current = await _client.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key }, ct);
 #pragma warning disable CS0618 // CopyObject cannot carry a full ACL; restore it after a successful conditional copy.
         var request = new CopyObjectRequest
         {
@@ -532,15 +564,39 @@ public sealed partial class S3Service : IDisposable
             request.ETagToMatch = expectedETag.StartsWith('"') ? expectedETag : $"\"{expectedETag}\"";
         if (!string.IsNullOrWhiteSpace(storageClass)) request.StorageClass = new S3StorageClass(storageClass);
         foreach (var pair in value.Metadata) request.Metadata[pair.Key] = pair.Value;
-        await _client.CopyObjectAsync(request, ct);
-        await _client.PutACLAsync(new PutACLRequest
+        // A self-copy is re-encrypted with the bucket default unless the current settings are
+        // repeated, which would silently move an SSE-KMS object to a different key.
+        var encryption = current.ServerSideEncryptionMethod;
+        if (encryption is not null && !string.IsNullOrEmpty(encryption.Value) && encryption != ServerSideEncryptionMethod.None)
         {
-            BucketName = bucket,
-            Key = key,
-            AccessControlList = currentAcl.AccessControlList
-        }, ct);
+            request.ServerSideEncryptionMethod = encryption;
+            if (encryption == ServerSideEncryptionMethod.AWSKMS || encryption == ServerSideEncryptionMethod.AWSKMSDSSE)
+            {
+                request.ServerSideEncryptionKeyManagementServiceKeyId = current.ServerSideEncryptionKeyManagementServiceKeyId;
+                if (current.BucketKeyEnabled) request.BucketKeyEnabled = true;
+            }
+        }
+        await _client.CopyObjectAsync(request, ct);
+        if (currentAcl is null) return;
+        try
+        {
+            await _client.PutACLAsync(new PutACLRequest
+            {
+                BucketName = bucket,
+                Key = key,
+                AccessControlList = currentAcl.AccessControlList
+            }, ct);
+        }
+        catch (AmazonS3Exception error) when (IsUnsupportedFeature(error))
+        {
+            // ACLs disabled (bucket-owner-enforced): the owner already has full control.
+        }
 #pragma warning restore CS0618
     }
+
+    internal static bool IsUnsupportedFeature(AmazonS3Exception error) =>
+        error.StatusCode == HttpStatusCode.NotImplemented ||
+        error.ErrorCode is "NotImplemented" or "AccessControlListNotSupported";
 
     public async Task<IReadOnlyList<Tag>> GetObjectTagsAsync(string bucket, string key, CancellationToken ct = default)
     {
@@ -694,9 +750,15 @@ public sealed partial class S3Service : IDisposable
 
         // Windows paths are case-insensitive, so both sides are matched case-insensitively.
         // Remote keys that differ only by case cannot be mapped to one local file safely.
-        var local = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(path => !path.EndsWith(".s3viewer-partial", StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(path => Path.GetRelativePath(root, path).Replace('\\', '/'), path => path, StringComparer.OrdinalIgnoreCase);
+        var local = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            if (path.EndsWith(".s3viewer-partial", StringComparison.OrdinalIgnoreCase)) continue;
+            // Case-sensitive file systems (Linux) can hold "A.txt" and "a.txt" side by side.
+            var relativePath = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (!local.TryAdd(relativePath, path))
+                throw new InvalidOperationException(Localization.Format("Validation.SyncLocalCaseConflict", local[relativePath], path));
+        }
         var remote = new Dictionary<string, ObjectItem>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in await ListAllObjectsAsync(options.Bucket, options.Prefix, ct))
         {
@@ -704,6 +766,12 @@ public sealed partial class S3Service : IDisposable
             var relativeKey = S3Path.ReplacePrefix(item.Key, options.Prefix, "");
             if (!remote.TryAdd(relativeKey, item))
                 throw new InvalidOperationException(Localization.Format("Validation.SyncCaseConflict", remote[relativeKey].Key, item.Key));
+        }
+        if (options.Direction != SyncDirection.Upload)
+        {
+            ValidateLocalLayout(root, remote
+                .Select(pair => (pair.Value.Key, local.TryGetValue(pair.Key, out var existing) ? existing : S3Path.SafeLocalPath(root, pair.Key), false))
+                .ToList());
         }
         var changes = 0;
         var candidates = local.Keys.Union(remote.Keys, StringComparer.OrdinalIgnoreCase).ToList();
@@ -727,7 +795,10 @@ public sealed partial class S3Service : IDisposable
             }
             if (upload)
             {
+                var before = new FileInfo(localPath!);
+                var (length, modified) = (before.Length, before.LastWriteTimeUtc);
                 await UploadFileAsync(localPath!, options.Bucket, key, null, ct);
+                await AlignUploadedTimestampAsync(localPath!, length, modified, options.Bucket, key, ct);
                 changes++;
             }
             else if (download)
@@ -749,6 +820,29 @@ public sealed partial class S3Service : IDisposable
             progress?.Report(new TransferProgress(index, total, relative));
         }
         return changes;
+    }
+
+    /// <summary>
+    /// The upload gives the object a LastModified later than the local file, so the next download
+    /// or two-way sync would fetch the same bytes again. Align the local timestamp with the object,
+    /// exactly as downloads do, unless the file changed while it was being uploaded.
+    /// </summary>
+    private async Task AlignUploadedTimestampAsync(
+        string path, long length, DateTime modifiedUtc, string bucket, string key, CancellationToken ct)
+    {
+        DateTimeOffset? remoteModified;
+        try
+        {
+            var response = await _client.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key }, ct);
+            remoteModified = response is null ? null : ToDateTimeOffset(response.LastModified);
+        }
+        catch (AmazonS3Exception)
+        {
+            return; // Only an optimisation; the upload itself already succeeded.
+        }
+        var current = new FileInfo(path);
+        if (remoteModified is { } value && current.Exists && current.Length == length && current.LastWriteTimeUtc == modifiedUtc)
+            File.SetLastWriteTimeUtc(path, value.UtcDateTime);
     }
 
     public async Task ExportObjectsCsvAsync(string bucket, string? prefix, string destinationPath, CancellationToken ct = default)
@@ -793,6 +887,39 @@ public sealed partial class S3Service : IDisposable
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Rejects plans where one object needs a path as a file while another needs it as a folder
+    /// (keys "a" and "a/b"), or where the disk already holds the other kind, before anything is written.
+    /// </summary>
+    private static void ValidateLocalLayout(string root, IReadOnlyList<(string Key, string Path, bool IsDirectory)> entries)
+    {
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var directories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, path, isDirectory) in entries)
+        {
+            var normalized = Path.TrimEndingDirectorySeparator(path);
+            if (isDirectory) directories.TryAdd(normalized, key);
+            else files.TryAdd(normalized, key);
+            for (var parent = Path.GetDirectoryName(normalized);
+                 parent is not null && parent.Length > fullRoot.Length;
+                 parent = Path.GetDirectoryName(parent))
+                directories.TryAdd(parent, key);
+        }
+        foreach (var (path, key) in files)
+        {
+            if (directories.TryGetValue(path, out var folderKey))
+                throw new InvalidOperationException(Localization.Format("Validation.LocalFileFolderConflict", key, folderKey, path));
+            if (Directory.Exists(path))
+                throw new InvalidOperationException(Localization.Format("Validation.LocalPathIsFolder", key, path));
+        }
+        foreach (var (path, key) in directories)
+        {
+            if (File.Exists(path))
+                throw new InvalidOperationException(Localization.Format("Validation.LocalPathIsFile", key, path));
+        }
     }
 
     private static bool ShouldUpload(string path, ObjectItem remote, bool checksum)
@@ -843,7 +970,13 @@ public sealed partial class S3Service : IDisposable
     }
 
 
-    private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+    // Object keys are attacker-controlled; a leading = + - @ (or tab/CR) would make spreadsheet
+    // applications evaluate the cell as a formula, so such values are prefixed with an apostrophe.
+    internal static string EscapeCsv(string value)
+    {
+        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r') value = "'" + value;
+        return $"\"{value.Replace("\"", "\"\"")}\"";
+    }
 
     private static void ValidateBucketName(string name)
     {

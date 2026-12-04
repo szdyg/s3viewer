@@ -126,4 +126,7 @@
   <system:String x:Key="MainPrompt.SyncDeleteTitle">Delete missing items</system:String>
   <system:String x:Key="MainPrompt.SyncDeleteRemoteMessage">Objects under '{0}' that do not exist in '{1}' will be permanently deleted. Continue?</system:String>
   <system:String x:Key="MainPrompt.SyncDeleteLocalMessage">Files in '{0}' that do not exist under '{1}' will be permanently deleted. Continue?</system:String>
+  <system:String x:Key="MainPrompt.OpenExecutableTitle">Open program or script?</system:String>
+  <system:String x:Key="MainPrompt.OpenExecutableMessage">'{0}' is a program or script. Opening it runs it on this computer with your permissions. Only continue if you trust whoever can write to this bucket.</system:String>
+  <system:String x:Key="MainPrompt.OpenAnyway">Open anyway</system:String>
 </ResourceDictionary>

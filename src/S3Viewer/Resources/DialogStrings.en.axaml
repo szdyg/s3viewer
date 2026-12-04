@@ -408,4 +408,10 @@
   <system:String x:Key="Validation.ProfilesWriteBlocked">Saved connections could not be read or backed up, so saving is disabled to avoid overwriting them.</system:String>
   <system:String x:Key="Validation.ProfilesBackedUp">Saved connections could not be read ({1}). The original file was copied to '{0}'.</system:String>
   <system:String x:Key="Validation.ProfilesUnreadable">Saved connections could not be read ({0}) and no backup could be made; saving is disabled to avoid overwriting them.</system:String>
+  <system:String x:Key="Validation.DestinationInsideSource">Cannot copy or move '{0}' into its own subfolder '{1}'.</system:String>
+  <system:String x:Key="Validation.DestinationOverlapsSource">Copying '{0}' would overwrite '{1}', which is also being copied. Choose a destination outside the selected objects.</system:String>
+  <system:String x:Key="Validation.LocalFileFolderConflict">Object '{0}' needs '{2}' to be a file, but object '{1}' needs it to be a folder.</system:String>
+  <system:String x:Key="Validation.LocalPathIsFolder">Object '{0}' cannot be saved because '{1}' already exists as a folder.</system:String>
+  <system:String x:Key="Validation.LocalPathIsFile">Object '{0}' needs the folder '{1}', but a file with that name already exists.</system:String>
+  <system:String x:Key="Validation.SyncLocalCaseConflict">Local files '{0}' and '{1}' differ only by letter case and cannot be synchronized.</system:String>
 </ResourceDictionary>

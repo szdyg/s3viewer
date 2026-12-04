@@ -284,8 +284,16 @@ public sealed partial class MainWindow : Window
         try
         {
             if (ViewModel.SelectedBucket is null || ViewModel.SelectedObjects.FirstOrDefault(item => !item.IsFolder) is not { } item) return;
-            var directory = Path.Combine(Path.GetTempPath(), "S3Viewer", Guid.NewGuid().ToString("N"));
-            var path = S3Path.SafeLocalPath(directory, Path.GetFileName(item.Key));
+            var name = Path.GetFileName(item.Key);
+            // The shell runs executables and scripts instead of displaying them, and bucket content
+            // may come from anyone with write access.
+            if (LocalFileSafety.MayExecute(name) && !await Confirm(Localization.Get("MainPrompt.OpenExecutableTitle"),
+                    Localization.Format("MainPrompt.OpenExecutableMessage", name), Localization.Get("MainPrompt.OpenAnyway")))
+                return;
+            var tempRoot = Path.Combine(Path.GetTempPath(), "S3Viewer");
+            LocalFileSafety.DeleteStaleDirectories(tempRoot, TimeSpan.FromDays(1));
+            var directory = Path.Combine(tempRoot, Guid.NewGuid().ToString("N"));
+            var path = S3Path.SafeLocalPath(directory, name);
             await ViewModel.Service.DownloadObjectAsync(ViewModel.SelectedBucket.Name, item.Key, path);
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }

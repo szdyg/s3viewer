@@ -175,6 +175,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (index >= 0) Profiles.Insert(index, profile);
             throw;
         }
+        // Only after the file no longer references them; macOS/Linux keep secrets outside the file.
+        await _profileStore.DeleteSecretsAsync(profile);
         if (_connectedProfile?.Id == profile.Id) Disconnect();
         if (SelectedProfile is null || SelectedProfile.Id == profile.Id) SelectedProfile = _connectedProfile;
         Status = Localization.Format("Status.RemovedConnection", profile.Name);
@@ -334,8 +336,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (SelectedBucket is not { } bucket) return;
         var keys = SelectedObjects.Select(item => item.Key).ToList();
+        var prefix = CurrentPrefix;
         StartTransfer(Localization.Format("Transfer.DownloadItems", keys.Count), Localization.Get("Transfer.Download"),
-            (service, progress, ct) => service.DownloadObjectsAsync(bucket.Name, keys, destination, progress, ct));
+            (service, progress, ct) => service.DownloadObjectsAsync(bucket.Name, keys, destination, prefix, progress, ct));
     }
 
     public void DownloadBucket(string destination)
@@ -343,7 +346,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (SelectedBucket is not { } bucket) return;
         var prefix = CurrentPrefix;
         StartTransfer(Localization.Format("Transfer.DownloadBucket", bucket.Name), Localization.Get("Transfer.Download"),
-            (service, progress, ct) => service.DownloadObjectsAsync(bucket.Name, [prefix], destination, progress, ct));
+            (service, progress, ct) => service.DownloadObjectsAsync(bucket.Name, [prefix], destination, prefix, progress, ct));
     }
 
     public async Task DeleteSelectionAsync()

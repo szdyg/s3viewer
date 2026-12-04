@@ -71,31 +71,86 @@ public sealed class ProfileStore
         try
         {
             if (_writesBlocked) throw new InvalidOperationException(Localization.Get("Validation.ProfilesWriteBlocked"));
-            var snapshot = new List<ConnectionProfile>();
-            foreach (var profile in profiles)
+            var snapshot = new List<(ConnectionProfile Profile, ConnectionProfile Clone)>();
+            // References minted by this save; they are orphaned keychain entries if the file is not written.
+            var created = new List<string>();
+            try
             {
-                var clone = profile.Clone();
-                var keepStored = profile.CredentialsUnavailable && string.IsNullOrEmpty(profile.SecretAccessKey);
-                clone.EncryptedSecret = keepStored
-                    ? profile.EncryptedSecret
-                    : await _secrets.ProtectAsync(profile.SecretAccessKey, profile.EncryptedSecret, cancellationToken);
-                clone.EncryptedSessionToken = keepStored
-                    ? profile.EncryptedSessionToken
-                    : await _secrets.ProtectAsync(profile.SessionToken, profile.EncryptedSessionToken, cancellationToken);
-                snapshot.Add(clone);
+                foreach (var profile in profiles)
+                {
+                    var clone = profile.Clone();
+                    var keepStored = profile.CredentialsUnavailable && string.IsNullOrEmpty(profile.SecretAccessKey);
+                    clone.EncryptedSecret = keepStored
+                        ? profile.EncryptedSecret
+                        : await ProtectAsync(profile.SecretAccessKey, profile.EncryptedSecret, created, cancellationToken);
+                    clone.EncryptedSessionToken = keepStored
+                        ? profile.EncryptedSessionToken
+                        : await ProtectAsync(profile.SessionToken, profile.EncryptedSessionToken, created, cancellationToken);
+                    snapshot.Add((profile, clone));
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                var temporary = _path + ".tmp";
+                await using (var stream = File.Create(temporary))
+                {
+                    await JsonSerializer.SerializeAsync(stream, snapshot.Select(entry => entry.Clone).ToList(), _json, cancellationToken);
+                }
+                File.Move(temporary, _path, true);
+            }
+            catch
+            {
+                foreach (var reference in created) await TryDeleteSecretAsync(reference);
+                throw;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temporary = _path + ".tmp";
-            await using (var stream = File.Create(temporary))
+            // Keep the live profiles pointing at the stored references; otherwise every later save
+            // mints a new keychain entry for them and a removed profile cannot find its secrets.
+            foreach (var (profile, clone) in snapshot)
             {
-                await JsonSerializer.SerializeAsync(stream, snapshot, _json, cancellationToken);
+                profile.EncryptedSecret = clone.EncryptedSecret;
+                profile.EncryptedSessionToken = clone.EncryptedSessionToken;
             }
-            File.Move(temporary, _path, true);
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Removes the stored secrets of a profile that is no longer saved. Call only after the save
+    /// that dropped the profile succeeded; failures are ignored so the removal itself still stands.
+    /// </summary>
+    public async Task DeleteSecretsAsync(ConnectionProfile profile)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            await TryDeleteSecretAsync(profile.EncryptedSecret);
+            await TryDeleteSecretAsync(profile.EncryptedSessionToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<string> ProtectAsync(string value, string existing, List<string> created, CancellationToken cancellationToken)
+    {
+        var reference = await _secrets.ProtectAsync(value, existing, cancellationToken);
+        if (reference.Length > 0 && !reference.Equals(existing, StringComparison.Ordinal)) created.Add(reference);
+        return reference;
+    }
+
+    private async Task TryDeleteSecretAsync(string reference)
+    {
+        if (string.IsNullOrEmpty(reference)) return;
+        try
+        {
+            await _secrets.DeleteAsync(reference);
+        }
+        catch (CryptographicException)
+        {
         }
     }
 

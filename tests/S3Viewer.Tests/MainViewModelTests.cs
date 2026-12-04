@@ -71,6 +71,23 @@ public sealed class MainViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task DeletingProfileRemovesItsStoredSecrets()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "S3ViewerTests", Guid.NewGuid().ToString("N"));
+        var protector = new TestSecretProtector();
+        var model = new MainViewModel(new ProfileStore(Path.Combine(directory, "connections.json"), protector),
+            new Mock<IS3ClientFactory>().Object, new AppSettingsStore(Path.Combine(directory, "settings.json")));
+        var profile = new ConnectionProfile { Name = "created now", SecretAccessKey = "secret", SessionToken = "token" };
+        await model.SaveProfileAsync(profile);
+
+        await model.DeleteProfileAsync(profile);
+
+        Assert.Empty(model.Profiles);
+        Assert.Equal(2, protector.DeletedValues.Count);
+        Assert.DoesNotContain("", protector.DeletedValues);
+    }
+
+    [AvaloniaFact]
     public async Task NavigationWhileBusyDoesNotSwitchLocation()
     {
         var client = BucketClient("bucket");

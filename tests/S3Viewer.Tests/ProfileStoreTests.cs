@@ -93,6 +93,57 @@ public sealed class ProfileStoreTests
         var backup = Assert.Single(Directory.GetFiles(directory, "connections.json.unreadable-*.bak"));
         Assert.Equal("{ not json", await File.ReadAllTextAsync(backup));
     }
+    [Fact]
+    public async Task SaveKeepsLiveProfilesOnTheirStoredReferences()
+    {
+        var protector = new TestSecretProtector();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json");
+        var store = new ProfileStore(path, protector);
+        var profile = new ConnectionProfile { Name = "New", SecretAccessKey = "secret", SessionToken = "token" };
+
+        await store.SaveAsync([profile]);
+        var secretReference = profile.EncryptedSecret;
+        var sessionReference = profile.EncryptedSessionToken;
+        await store.SaveAsync([profile]);
+
+        Assert.NotEqual("", secretReference);
+        Assert.NotEqual("", sessionReference);
+        Assert.Equal(secretReference, profile.EncryptedSecret);
+        Assert.Contains(secretReference, protector.ExistingValues);
+        Assert.Contains(sessionReference, protector.ExistingValues);
+    }
+
+    [Fact]
+    public async Task DeletingSecretsRemovesBothStoredReferences()
+    {
+        var protector = new TestSecretProtector();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "connections.json");
+        var store = new ProfileStore(path, protector);
+        var profile = new ConnectionProfile { Name = "Gone", SecretAccessKey = "secret", SessionToken = "token" };
+        await store.SaveAsync([profile]);
+
+        await store.SaveAsync([]);
+        await store.DeleteSecretsAsync(profile);
+
+        Assert.Contains(profile.EncryptedSecret, protector.DeletedValues);
+        Assert.Contains(profile.EncryptedSessionToken, protector.DeletedValues);
+    }
+
+    [Fact]
+    public async Task FailedSaveRemovesSecretsItJustStoredAndKeepsLiveReferences()
+    {
+        var protector = new TestSecretProtector();
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "connections.json");
+        Directory.CreateDirectory(path); // A directory in place of the file makes the final move fail.
+        var store = new ProfileStore(path, protector);
+        var profile = new ConnectionProfile { Name = "New", SecretAccessKey = "secret" };
+
+        await Assert.ThrowsAnyAsync<Exception>(() => store.SaveAsync([profile]));
+
+        Assert.Equal("", profile.EncryptedSecret);
+        Assert.Single(protector.DeletedValues);
+    }
 }
 
 internal sealed class TestSecretProtector : ISecretProtector

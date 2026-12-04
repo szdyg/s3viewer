@@ -60,9 +60,16 @@ public sealed partial class ObjectPropertiesViewModel : ObservableObject
             WebsiteRedirect = _metadata.WebsiteRedirectLocation;
             StorageClass = _metadata.StorageClass;
             MetadataText = string.Join(Environment.NewLine, _metadata.Metadata.Select(pair => $"{pair.Key}={pair.Value}"));
-            var tags = await _service.GetObjectTagsAsync(_bucket, Key);
-            TagsText = string.Join(Environment.NewLine, tags.Select(tag => $"{tag.Key}={tag.Value}"));
-            AclJson = await _service.GetObjectAclJsonAsync(_bucket, Key);
+            // S3-compatible services may implement neither object tagging nor ACLs; that must not
+            // hide the metadata, lock settings, and versions that did load.
+            try
+            {
+                var tags = await _service.GetObjectTagsAsync(_bucket, Key);
+                TagsText = string.Join(Environment.NewLine, tags.Select(tag => $"{tag.Key}={tag.Value}"));
+            }
+            catch (AmazonS3Exception error) when (S3Service.IsUnsupportedFeature(error)) { }
+            try { AclJson = await _service.GetObjectAclJsonAsync(_bucket, Key); }
+            catch (AmazonS3Exception error) when (S3Service.IsUnsupportedFeature(error)) { }
             try
             {
                 var retention = await _service.GetRetentionAsync(_bucket, Key);
