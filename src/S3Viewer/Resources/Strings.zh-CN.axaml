@@ -19,6 +19,7 @@
   <system:String x:Key="Main.CompatibleStorage">兼容 S3 的存储</system:String>
   <system:String x:Key="Main.CompatibleProviders">支持 AWS、R2、MinIO、B2、Wasabi 和自定义端点</system:String>
   <system:String x:Key="Main.AllBuckets">全部存储桶</system:String>
+  <system:String x:Key="Main.ParentFolder">上级文件夹</system:String>
   <system:String x:Key="Main.BucketConfiguration">存储桶配置</system:String>
   <system:String x:Key="Main.FilterBuckets">筛选存储桶…</system:String>
   <system:String x:Key="Main.FilterPage">筛选本页…</system:String>

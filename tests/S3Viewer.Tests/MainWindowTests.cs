@@ -1,7 +1,12 @@
+using Amazon.S3;
+using Amazon.S3.Model;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Moq;
+using S3Viewer.Models;
 using S3Viewer.Services;
 using S3Viewer.ViewModels;
 using S3Viewer.Views;
@@ -26,6 +31,62 @@ public sealed class MainWindowTests
         Assert.Equal("Buckets", model.PageTitle);
         Assert.Empty(model.Profiles);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ParentFolderButtonNavigatesUpAndHidesAtBucketRoot()
+    {
+        var client = new Mock<IAmazonS3>();
+        client.Setup(c => c.ListBucketsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ListBucketsResponse { Buckets = [new S3Bucket { BucketName = "bucket" }] });
+        client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+            .Returns<ListObjectsV2Request, CancellationToken>((request, _) => Task.FromResult(new ListObjectsV2Response
+            {
+                CommonPrefixes = request.Prefix switch
+                {
+                    "" => ["a/"],
+                    "a/" => ["a/b/"],
+                    _ => []
+                }
+            }));
+        var factory = new Mock<IS3ClientFactory>();
+        factory.Setup(f => f.Create(It.IsAny<ConnectionProfile>())).Returns(client.Object);
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var model = new MainViewModel(new ProfileStore(Path.Combine(directory, "connections.json")), factory.Object,
+            new AppSettingsStore(Path.Combine(directory, "settings.json")));
+        var window = new MainWindow { DataContext = model };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            model.Profiles.Add(new ConnectionProfile { Name = "profile" });
+            model.SelectedProfile = model.Profiles[0];
+            await model.ConnectAsync();
+            await model.OpenBucketAsync(model.Buckets[0]);
+            await model.OpenFolderAsync(model.Objects.Single());
+            await model.OpenFolderAsync(model.Objects.Single());
+            var button = window.FindControl<Button>("GoUpButton")!;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("a/b/", model.CurrentPrefix);
+            Assert.True(button.IsVisible);
+
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("a/", model.CurrentPrefix);
+            Assert.True(button.IsVisible);
+
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("", model.CurrentPrefix);
+            Assert.False(model.CanGoUp);
+            Assert.False(button.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

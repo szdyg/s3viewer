@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
 
     private async void Connect_Click(object? sender, RoutedEventArgs e) => await ViewModel.ConnectAsync();
     private async void ShowBuckets_Click(object? sender, RoutedEventArgs e) => await ViewModel.ShowBucketsAsync();
+    private async void GoUp_Click(object? sender, RoutedEventArgs e) => await ViewModel.GoUpAsync();
 
     private async void Refresh_Click(object? sender, RoutedEventArgs e)
     {

@@ -97,6 +97,7 @@
       <Grid Grid.Column="1" Margin="32,24,32,16" RowDefinitions="56,Auto,Auto,*,44,Auto">
         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button x:Name="GoUpButton" Classes="ghost icon" Click="GoUp_Click" IsVisible="{Binding CanGoUp}" ToolTip.Tip="{DynamicResource Main.ParentFolder}"><Path Classes="icon" Data="{StaticResource IconUp}" /></Button>
             <Button Classes="ghost icon" Click="ShowBuckets_Click" IsVisible="{Binding CanGoBack}" ToolTip.Tip="{DynamicResource Main.AllBuckets}"><Path Classes="icon" Data="{StaticResource IconHome}" /></Button>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding PageTitle}" Classes="h1" />

@@ -34,6 +34,7 @@
     <StreamGeometry x:Key="IconChevron">M9 18L15 12L9 6</StreamGeometry>
     <StreamGeometry x:Key="IconMore">M5 12A1 1 0 1 0 5 12.01 M12 12A1 1 0 1 0 12 12.01 M19 12A1 1 0 1 0 19 12.01</StreamGeometry>
     <StreamGeometry x:Key="IconHome">M3 11L12 3L21 11V21H14V15H10V21H3Z</StreamGeometry>
+    <StreamGeometry x:Key="IconUp">M12 19V5 M5 12L12 5L19 12</StreamGeometry>
   </Styles.Resources>
 
   <Style Selector="Window">

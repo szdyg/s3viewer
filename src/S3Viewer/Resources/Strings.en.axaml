@@ -19,6 +19,7 @@
   <system:String x:Key="Main.CompatibleStorage">S3-compatible storage</system:String>
   <system:String x:Key="Main.CompatibleProviders">AWS, R2, MinIO, B2, Wasabi, and custom endpoints</system:String>
   <system:String x:Key="Main.AllBuckets">All buckets</system:String>
+  <system:String x:Key="Main.ParentFolder">Parent folder</system:String>
   <system:String x:Key="Main.BucketConfiguration">Bucket configuration</system:String>
   <system:String x:Key="Main.FilterBuckets">Filter buckets…</system:String>
   <system:String x:Key="Main.FilterPage">Filter this page…</system:String>
