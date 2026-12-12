@@ -39,8 +39,8 @@ public sealed partial class ObjectPropertiesDialog : Window
             Title = Localization.Get("Dialog.DownloadObjectVersion"),
             SuggestedFileName = Path.GetFileName(version.Key)
         });
-        if (files is null) return;
-        try { await _service.DownloadObjectAsync(_bucket, version.Key, files.Path.LocalPath, version.VersionId); }
+        if (files?.TryGetLocalPath() is not { } path) return;
+        try { await _service.DownloadObjectAsync(_bucket, version.Key, path, version.VersionId); }
         catch (Exception error) { await new MessageDialog(Localization.Get("Dialog.DownloadFailed"), S3Error.Describe(error)).ShowDialog<bool>(this); }
     }
 

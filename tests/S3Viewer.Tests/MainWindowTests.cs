@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Moq;
@@ -34,6 +35,29 @@ public sealed class MainWindowTests
         Assert.Equal("Buckets", model.PageTitle);
         Assert.Empty(model.Profiles);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DownloadFolderWithRelativeUriDoesNotStartTransfer()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var model = new MainViewModel(new ProfileStore(Path.Combine(directory, "connections.json")),
+            new S3ClientFactory(), new AppSettingsStore(Path.Combine(directory, "settings.json")));
+        model.SelectedBucket = new BucketItem("bucket", DateTimeOffset.Now);
+        model.SelectedObjects.Add(new ObjectItem { Key = "file.txt", DisplayName = "file.txt" });
+        var folder = new Mock<IStorageFolder>();
+        folder.SetupGet(item => item.Path).Returns(new Uri("downloads", UriKind.Relative));
+        var window = new MainWindow { DataContext = model };
+        try
+        {
+            window.DownloadSelectionTo(folder.Object);
+
+            Assert.Empty(model.Transfers);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -174,27 +174,33 @@ public sealed partial class MainWindow : Window
     private async void UploadFiles_Click(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = Localization.Get("MainPrompt.UploadFiles") });
-        if (files.Count > 0) ViewModel.UploadFiles(files.Select(file => file.Path.LocalPath).ToList());
+        var paths = files.Select(file => file.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count > 0) ViewModel.UploadFiles(paths);
     }
 
     private async void UploadFolder_Click(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("Main.UploadFolder") });
-        if (folders.Count > 0) ViewModel.UploadFolder(folders[0].Path.LocalPath);
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path) ViewModel.UploadFolder(path);
     }
 
     private async void Download_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedObjects.Count == 0) return;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("MainPrompt.DownloadSelection") });
-        if (folders.Count > 0) ViewModel.DownloadSelection(folders[0].Path.LocalPath);
+        if (folders.Count > 0) DownloadSelectionTo(folders[0]);
+    }
+
+    internal void DownloadSelectionTo(IStorageFolder folder)
+    {
+        if (folder.TryGetLocalPath() is { } destination) ViewModel.DownloadSelection(destination);
     }
 
     private async void DownloadPrefix_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedBucket is null) return;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false, Title = Localization.Get("Main.DownloadPrefix") });
-        if (folders.Count > 0) ViewModel.DownloadBucket(folders[0].Path.LocalPath);
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } destination) ViewModel.DownloadBucket(destination);
     }
 
     private async void DeleteObjects_Click(object? sender, RoutedEventArgs e)
@@ -317,7 +323,7 @@ public sealed partial class MainWindow : Window
             SuggestedFileName = $"{ViewModel.SelectedBucket.Name}-objects.csv",
             DefaultExtension = "csv"
         });
-        if (file is not null) await ViewModel.ExportCsvAsync(file.Path.LocalPath);
+        if (file?.TryGetLocalPath() is { } destination) await ViewModel.ExportCsvAsync(destination);
     }
 
     private async void Sync_Click(object? sender, RoutedEventArgs e)
@@ -377,7 +383,8 @@ public sealed partial class MainWindow : Window
 #pragma warning disable CS0618 // Avalonia 11 exposes storage files through IDataObject.
         if (ViewModel.SelectedBucket is null || e.Data.GetFiles() is not { } storageItems) return;
 #pragma warning restore CS0618
-        var paths = storageItems.Select(item => item.Path.LocalPath).Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
+        var paths = storageItems.Select(item => item.TryGetLocalPath()).OfType<string>()
+            .Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
         var files = paths.Where(File.Exists).ToList();
         if (files.Count > 0) ViewModel.UploadFiles(files);
         foreach (var directory in paths.Where(Directory.Exists)) ViewModel.UploadFolder(directory);

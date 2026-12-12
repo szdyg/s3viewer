@@ -24,7 +24,8 @@ public sealed partial class SyncDialog : Window
     private async void Browse_Click(object? sender, RoutedEventArgs e)
     {
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
-        if (result.Count > 0) this.FindControl<TextBox>("DirectoryText")!.Text = result[0].Path.LocalPath;
+        if (result.Count > 0 && result[0].TryGetLocalPath() is { } path)
+            this.FindControl<TextBox>("DirectoryText")!.Text = path;
     }
 
     private void Ok_Click(object? sender, RoutedEventArgs e)
